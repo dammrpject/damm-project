@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#10304a"/><stop offset="1" stop-color="#12604f"/></linearGradient><radialGradient id="light"><stop stop-color="#bfffdc" stop-opacity=".65"/><stop offset="1" stop-color="#bfffdc" stop-opacity="0"/></radialGradient></defs>
+  <path fill="url(#bg)" d="M0 0h640v360H0z"/><ellipse cx="320" cy="40" rx="410" ry="180" fill="url(#light)"/><path d="M0 215q150-22 320 0t320 0v145H0z" fill="#14734d"/>
+  <path d="M0 252h640M320 217v143M290 290a30 30 0 1 0 60 0" fill="none" stroke="#dcffe4" stroke-opacity=".65" stroke-width="3"/>
+  <path d="M64 181v-76h87v76M489 181v-76h87v76" fill="none" stroke="#edfff2" stroke-width="7"/><path d="M67 176h81v-66H67m425 66h81v-66h-81" fill="none" stroke="#effff4" stroke-opacity=".5" stroke-width="2"/>
+  <circle cx="317" cy="178" r="47" fill="#f3f5e8" stroke="#142c2b" stroke-width="4"/><path d="m317 148 17 12-6 20h-22l-6-20zm-29 17 12 4 5 18-14 10-17-12zm58 0-12 4-5 18 14 10 17-12zm-44 37 8-11h14l8 11-8 13h-14zm-6 11-14-10-2-10m54 20 14-10 2-10" fill="#172c34"/>
+</svg>

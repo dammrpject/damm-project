@@ -1,0 +1,112 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { canMakeDeposit, consumeDepositCredit, FREE_DAILY_DEPOSITS, grantAdDepositCredit, normalizeDepositQuota } from '../src/depositQuota.js'
+import { gameHistoryKey, gameResultCountsKey, incrementGameResultCounts, normalizeGameHistory, normalizeGameResultCounts, prependGameHistory, shouldForceLossForGame, summarizeGameResults } from '../src/gameHistoryStore.js'
+import { clampGameBet, MAX_GAME_BET, maxArcadeSlotBet } from '../src/betLimits.js'
+
+test('daily deposit quota resets at the date boundary and grants exactly five free deposits', () => {
+  let quota = normalizeDepositQuota(null, '2026-12-04')
+  assert.equal(FREE_DAILY_DEPOSITS, 5)
+  for (let count = 0; count < 5; count++) quota = consumeDepositCredit(quota)
+  assert.equal(quota.freeUsed, 5)
+  assert.equal(canMakeDeposit(quota), false)
+  assert.deepEqual(normalizeDepositQuota(quota, '2026-12-05'), { date: '2026-12-05', freeUsed: 0, adCredits: 0 })
+})
+
+test('one rewarded-ad credit enables one additional deposit', () => {
+  let quota = normalizeDepositQuota({ date: '2026-12-04', freeUsed: 5, adCredits: 0 }, '2026-12-04')
+  quota = grantAdDepositCredit(quota)
+  assert.equal(canMakeDeposit(quota), true)
+  quota = consumeDepositCredit(quota)
+  assert.equal(quota.adCredits, 0)
+  assert.equal(canMakeDeposit(quota), false)
+  assert.throws(() => consumeDepositCredit(quota), /rewarded ad is required/)
+})
+
+test('all games share the Rp1.2 million maximum and dual arcade bets stay under it', () => {
+  assert.equal(MAX_GAME_BET, 1_200_000)
+  assert.equal(clampGameBet(2_000_000), 1_200_000)
+  assert.equal(clampGameBet(-1), 500)
+  assert.equal(maxArcadeSlotBet(250_000), 950_000)
+  assert.equal(maxArcadeSlotBet(1_200_000), 0)
+})
+
+test('game histories use isolated keys and retain only valid recent entries', () => {
+  assert.notEqual(gameHistoryKey(1), gameHistoryKey(2))
+  assert.throws(() => gameHistoryKey(0), RangeError)
+  assert.notEqual(gameResultCountsKey(1), gameResultCountsKey(2))
+  assert.throws(() => gameResultCountsKey(0), RangeError)
+  const first = { id: 'one', time: 'now', bet: 1000, payout: 0, summary: 'round', outcome: 'loss' }
+  assert.deepEqual(normalizeGameHistory([first, { id: 'bad' }]), [first])
+  const history = Array.from({ length: 60 }, (_, index) => ({ ...first, id: `${index}` }))
+  const next = prependGameHistory(history, { ...first, id: 'new' })
+  assert.equal(next.length, 50)
+  assert.equal(next[0].id, 'new')
+})
+
+test('game result counts are cumulative, normalized, and force losses only for non-exempt games', () => {
+  const history = [
+    { id: 'win', time: 'today', bet: 1000, payout: 2000, summary: 'win', outcome: 'win' },
+    { id: 'push', time: 'today', bet: 1000, payout: 1000, summary: 'push', outcome: 'push' },
+  ]
+  assert.deepEqual(summarizeGameResults(history), { wins: 1, losses: 0, pushes: 1 })
+  assert.deepEqual(incrementGameResultCounts({ wins: 1, losses: 0 }, 'loss'), { wins: 1, losses: 1, pushes: 0 })
+  assert.deepEqual(normalizeGameResultCounts({ wins: 2.8, losses: -1, pushes: Number.NaN }), { wins: 2, losses: 0, pushes: 0 })
+  assert.equal(shouldForceLossForGame(1, { wins: 3, losses: 2 }), true)
+  assert.equal(shouldForceLossForGame(1, { wins: 3, losses: 3 }), false)
+  for (const gameId of [23, 24, 25, 26]) {
+    assert.equal(shouldForceLossForGame(gameId, { wins: 3, losses: 0 }), false)
+  }
+})
+
+test('game history displays lifetime result totals and stores an explicit date and time', async () => {
+  const hook = await readFile(new URL('../src/useGameHistory.ts', import.meta.url), 'utf8')
+  const historyView = await readFile(new URL('../src/GameHistory.tsx', import.meta.url), 'utf8')
+  assert.match(hook, /dateStyle: 'medium', timeStyle: 'short'/)
+  assert.match(hook, /gameResultCountsKey\(gameId\)/)
+  assert.match(hook, /incrementGameResultCounts/)
+  assert.match(historyView, /resultCounts\.wins/)
+  assert.match(historyView, /resultCounts\.losses/)
+})
+
+test('owner gets a session-only Rp1 billion balance at login, separate from player balance', async () => {
+  const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  assert.match(app, /const \[ownerBalance,setOwnerBalance\] = useState\(0\)/)
+  assert.match(app, /user\?\.role==='owner'\?ownerBalance:balance/)
+  assert.match(app, /const role=loginPass===.+\?'owner':'player'/)
+  assert.match(app, /onClick=\{login\}>Masuk<\/button>/)
+  assert.doesNotMatch(app, /Masuk sebagai Player Demo|Masuk Owner Demo/)
+  assert.match(app, /if\(role==='owner'\)setOwnerBalance\(1_000_000_000\)/)
+  assert.match(app, /const logout=\(\)=>\{if\(user\?\.role==='owner'\)setOwnerBalance\(0\)/)
+  assert.match(app, /saved\?\.role==='owner'\?null:saved/)
+  assert.match(app, /if\(user\?\.role==='owner'\)localStorage\.removeItem\('damm_user'\)/)
+  assert.match(app, /Tambah saldo owner Rp1\.000\.000\.000/)
+  assert.match(app, /Tambah Rp1\.000\.000\.000 untuk Owner/)
+  assert.match(app, /Saldo owner terpisah dari saldo player/)
+  assert.doesNotMatch(app, /localStorage\.(?:getItem|setItem)\([^)]*ownerBalance/)
+})
+
+test('all game engines store their own round histories and transactions are deposit or withdrawal only', async () => {
+  const paths = ['App.tsx', 'ArcadeGame.tsx', 'FutsalGame.tsx', 'CollectionGame.tsx', 'UniversalGameEngine.tsx']
+  const sources = await Promise.all(paths.map(file => readFile(new URL(`../src/${file}`, import.meta.url), 'utf8')))
+  for (const [index, source] of sources.entries()) {
+    if (index > 0) assert.match(source, /useGameHistory\(/, `${paths[index]} should own its game history`)
+  }
+  const app = sources[0]
+  assert.match(app, /FREE_DAILY_DEPOSITS/)
+  assert.match(app, /Tonton iklan demo/)
+  assert.match(app, /Penarikan Virtual/)
+  assert.match(app, /isFinancialTransaction/)
+  for (const source of sources.slice(1)) assert.doesNotMatch(source, /addTx\(/)
+  const historyView = await readFile(new URL('../src/GameHistory.tsx', import.meta.url), 'utf8')
+  const historyCss = await readFile(new URL('../src/GameHistory.css', import.meta.url), 'utf8')
+  assert.match(historyView, /aria-expanded=\{open\}/)
+  assert.match(historyView, /setOpen\(current=>!current\)/)
+  assert.match(historyCss, /\.game-history-toggle \{[^}]*border-radius:50%/)
+  for (const file of ['UniversalGameEngine.tsx', 'CollectionGame.tsx', 'FutsalGame.tsx']) {
+    const source = await readFile(new URL(`../src/${file}`, import.meta.url), 'utf8')
+    assert.match(source, /MAX_GAME_BET/)
+  }
+  assert.match(sources[1], /maxArcadeSlotBet/)
+})

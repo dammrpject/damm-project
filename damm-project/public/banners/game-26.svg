@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="320" viewBox="0 0 1024 320">
+  <defs>
+    <linearGradient id="arena" x2="0" y2="1"><stop stop-color="#152a3a"/><stop offset=".55" stop-color="#28636a"/><stop offset=".56" stop-color="#26754e"/><stop offset="1" stop-color="#12382c"/></linearGradient>
+    <linearGradient id="ball" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#aee8d0"/></linearGradient>
+  </defs>
+  <rect width="1024" height="320" fill="url(#arena)"/>
+  <path d="M75 320V54H949V320M118 320V90H906V320" fill="none" stroke="#e9fff0" stroke-opacity=".48" stroke-width="4"/>
+  <path d="M0 266H1024M512 266V320M420 320a92 42 0 0 1 184 0" fill="none" stroke="#d7ffe455" stroke-width="3"/>
+  <path d="M210 78h604v162H210z" fill="#a5dce522" stroke="#effff3" stroke-width="9"/>
+  <path d="M220 92h584v134H220z" fill="none" stroke="#eafff080" stroke-width="2" stroke-dasharray="16 14"/>
+  <g transform="translate(523 165)"><circle r="50" fill="url(#ball)" stroke="#effff5" stroke-width="5"/><path d="m-20-8 20-20 21 15-8 25-26 7Zm-21-19 19-16 20 15-18 17Zm41-1 20-10 18 18-21 7Zm-39 40 22 7 11 22-24 10-19-20Zm34 8 19-16 22 16-8 23-26 3Z" fill="#24443a"/></g>
+  <g fill="#eafff4"><circle cx="125" cy="47" r="3"/><circle cx="879" cy="36" r="3"/><circle cx="935" cy="133" r="2"/></g>
+  <path d="M95 245h834" stroke="#d7ffe433" stroke-width="2" stroke-dasharray="15 18"/>
+</svg>

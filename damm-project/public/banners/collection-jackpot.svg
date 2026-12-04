@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#1b1730"/><stop offset="1" stop-color="#5a3825"/></linearGradient><radialGradient id="glow"><stop stop-color="#ffd67b" stop-opacity=".85"/><stop offset="1" stop-color="#ffd67b" stop-opacity="0"/></radialGradient><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff0b0"/><stop offset=".45" stop-color="#eab850"/><stop offset="1" stop-color="#99542b"/></linearGradient></defs>
+  <path fill="url(#bg)" d="M0 0h640v360H0z"/><circle cx="328" cy="174" r="220" fill="url(#glow)"/>
+  <path d="M128 276V112l72-53h240l72 53v164z" fill="#231c2a" stroke="url(#gold)" stroke-width="8"/><path d="M170 112h300v164H170z" fill="#44302b" stroke="#ffd982" stroke-width="4"/><path d="M198 134h244v142H198z" fill="#211c2c" stroke="#b37c3f" stroke-width="3"/>
+  <circle cx="320" cy="194" r="77" fill="url(#gold)" stroke="#fff0b1" stroke-width="5"/><circle cx="320" cy="194" r="61" fill="#8f492b" stroke="#6b351f" stroke-width="5"/><path d="m320 143 15 31 35 5-25 24 6 35-31-16-31 16 6-35-25-24 35-5z" fill="#ffe38d" stroke="#fff3c0" stroke-width="3"/>
+  <path d="m105 92 10-24 10 24 24 10-24 10-10 24-10-24-24-10zm411 103 8-20 8 20 20 8-20 8-8 20-8-20-20-8z" fill="#ffe7a7"/>
+  <path d="M102 302h436" stroke="#e9b958" stroke-opacity=".6" stroke-width="3"/>
+</svg>

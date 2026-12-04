@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#111527"/><stop offset="1" stop-color="#283d62"/></linearGradient><linearGradient id="coin"><stop stop-color="#ffd77a"/><stop offset="1" stop-color="#ea8c39"/></linearGradient></defs>
+  <path fill="url(#bg)" d="M0 0h640v360H0z"/><g fill="none" stroke="#6b8ebd" stroke-opacity=".22"><path d="M0 80h640M0 150h640M0 220h640M0 290h640M70 0v360M180 0v360M290 0v360M400 0v360M510 0v360M620 0v360"/></g>
+  <path d="m45 250 88-38 70 16 72-88 72 44 82-100 71 26 95-58" fill="none" stroke="#43f0c1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="m45 250 88-38 70 16 72-88 72 44 82-100 71 26 95-58v211H45z" fill="#43f0c1" fill-opacity=".1"/>
+  <circle cx="480" cy="92" r="51" fill="url(#coin)" stroke="#fff0b0" stroke-width="4"/><text x="480" y="109" fill="#70410f" font-size="51" font-weight="700" text-anchor="middle" font-family="sans-serif">₿</text>
+</svg>

@@ -1,0 +1,78 @@
+.game-room.arcade-room { overflow-y: auto; }
+.collection-engine { display:flex; flex:1 1 auto; min-height:0; flex-direction:column; gap:12px; overflow:auto; padding:clamp(10px,2vw,20px); color:#f6f7ff; --collection-accent:#a98dff; }
+.collection-crypto { --collection-accent:#ffc36a; }
+.collection-running,.collection-football { --collection-accent:#65e8c1; }
+.collection-fishing { --collection-accent:#73dfff; }
+.collection-lottery { --collection-accent:#ffd784; }
+.collection-jackpot { --collection-accent:#ffd477; }
+.collection-oriental { --collection-accent:#ff9c88; }
+.collection-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.collection-heading h2 { margin:5px 0 3px; color:var(--collection-accent); font:900 clamp(14px,2.4vw,20px) 'Space Grotesk',sans-serif; letter-spacing:.8px; }
+.collection-heading p { max-width:620px; margin:0; color:#aab4d0; font-size:10px; }
+.collection-eyebrow { display:flex; align-items:center; gap:6px; color:#95a0be; font-size:8px; font-weight:900; letter-spacing:1px; }
+.collection-eyebrow span { width:6px;height:6px;border-radius:50%;background:#63e4b7;box-shadow:0 0 8px #63e4b7; }
+.collection-wallet { display:grid; grid-template-columns:16px auto; align-items:center; column-gap:6px; padding:8px 10px; border:1px solid #303a5a; border-radius:9px; background:#12192c; }
+.collection-wallet svg { grid-row:span 2;color:var(--collection-accent); }
+.collection-wallet small { color:#8894b5;font-size:7px;font-weight:800;letter-spacing:.8px; }
+.collection-wallet b { white-space:nowrap;font-size:10px; }
+.collection-notice { display:flex; align-items:center; gap:7px; padding:8px 10px; border:1px solid #343957; border-radius:8px; color:#b5bdd4; background:#141a2b; font-size:8px; }
+.collection-notice svg { flex:none;color:#a994ff; }
+.collection-stage { position:relative; display:grid; min-height:205px; flex:1 1 260px; place-items:center; overflow:hidden; padding:18px; border:1px solid color-mix(in srgb,var(--collection-accent) 40%,#303957); border-radius:15px; background:radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--collection-accent) 17%,#14172a),#0d1120 75%); }
+.collection-chart { position:relative;width:min(100%,520px);height:160px;border-bottom:1px solid #53617b;border-left:1px solid #53617b; }
+.collection-chart svg { width:100%;height:100%;overflow:visible; }
+.chart-caption { position:absolute;top:-18px;left:0;color:#ffe0a6;font-size:9px;font-weight:900;letter-spacing:1px; }
+.chart-placeholder { display:grid;height:100%;place-items:center;color:#8390ad;font-size:10px; }
+.collection-match { display:flex;align-items:center;justify-content:center;gap:clamp(10px,5vw,50px);color:#e2fff4;text-align:center; }
+.collection-match span { color:#9bacbd;font-size:clamp(9px,1.8vw,13px);font-weight:900;letter-spacing:1px; }
+.collection-match strong { color:var(--collection-accent);font:900 clamp(24px,6.5vw,48px) 'Space Grotesk',sans-serif; }
+.collection-runners { display:grid;width:min(100%,540px);gap:18px; }
+.collection-runner { display:grid;grid-template-columns:28px 66px 1fr;align-items:center;gap:9px;color:#e7f8f3;font-size:8px; }
+.collection-runner>span { display:grid;width:25px;height:25px;place-items:center;border:1px solid #45526b;border-radius:50%;color:var(--collection-accent);font-weight:900; }
+.collection-runner>div { height:8px;overflow:hidden;border-radius:9px;background:#202940; }
+.collection-runner i { display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#67dfbe,var(--collection-accent));transition:width .5s ease; }
+.collection-card-display { display:flex;align-items:center;gap:20px;color:#f5eaff; }
+.collection-card-display span { color:#ff95c3;font-size:clamp(30px,8vw,60px); }
+.collection-card-display strong { max-width:min(58vw,420px);color:var(--collection-accent);font:900 clamp(17px,4vw,29px) 'Space Grotesk',sans-serif;text-align:center; }
+.collection-fishing-scene { display:grid;justify-items:center;gap:10px;color:#94e8ff;text-align:center; }
+.collection-fishing-scene strong { color:#e4fbff;font-size:clamp(13px,2.5vw,18px);letter-spacing:1px; }
+.collection-fishing-scene span { color:#9ba9c4;font-size:10px; }
+.collection-jackpot-scene { display:grid;justify-items:center;gap:8px;color:#ffd477;text-align:center; }
+.collection-jackpot-scene strong { color:#fff0c1;font:900 clamp(15px,3vw,22px) 'Space Grotesk',sans-serif;letter-spacing:1px; }
+.collection-jackpot-scene span { color:#aab5cd;font-size:9px; }
+.collection-oriental-scene { display:grid;justify-items:center;gap:12px; }
+.collection-oriental-scene>div { display:flex;gap:clamp(8px,3vw,22px); }
+.collection-oriental-scene>div span { display:grid;width:clamp(48px,12vw,76px);height:clamp(48px,12vw,76px);place-items:center;border:1px solid #ffc8a866;border-radius:12px;background:linear-gradient(145deg,#8d343e,#39243e);color:#ffe0a2;font-size:clamp(22px,5vw,34px);box-shadow:0 6px 20px #0006; }
+.collection-oriental-scene>strong { color:#ffb99d;font:900 11px 'Space Grotesk',sans-serif;letter-spacing:1px; }
+.collection-lottery-number { color:#ffe3a2;font:900 clamp(32px,9vw,62px) 'Space Grotesk',sans-serif;letter-spacing:8px;text-shadow:0 0 28px #ffcf6655; }
+.collection-result { position:absolute;right:10px;bottom:10px;left:10px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:10px 12px;border:1px solid #66465c;border-radius:9px;background:#171728ed;backdrop-filter:blur(8px); }
+.collection-result strong { color:#f5f0ff;font-size:10px; }
+.collection-result span { color:#a8b2cb;font-size:9px; }
+.collection-result>b { grid-column:2;grid-row:1/3;align-self:center;color:#ff9eae;font-size:11px;text-align:right; }
+.collection-result.is-win { border-color:#397e70; }
+.collection-result.is-win>b { color:#72f0bc; }
+.collection-controls { display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;padding:12px;border:1px solid #2c3551;border-radius:12px;background:#111729; }
+.collection-bet-label { display:flex;justify-content:space-between;gap:10px;color:#98a3c0;font-size:9px;font-weight:900;letter-spacing:.8px; }
+.collection-bet-label strong { color:#f4f5ff;font-size:10px;letter-spacing:0; }
+.collection-bet-controls { display:flex;grid-column:1;gap:5px; }
+.collection-bet-controls button,.collection-choices button,.collection-reset { border:1px solid #343f61;border-radius:7px;color:#c7cfea;background:#1a2238;cursor:pointer; }
+.collection-bet-controls button { min-width:38px;font-size:10px;font-weight:900; }
+.collection-bet-controls input { width:120px;min-width:0;padding:7px;border:1px solid #343f61;border-radius:7px;color:#fff;background:#0c1222;font-size:11px;text-align:center; }
+.collection-choices { display:flex;grid-column:1/-1;flex-wrap:wrap;gap:6px; }
+.collection-choices button { min-height:30px;padding:5px 10px;font-size:9px;font-weight:800; }
+.collection-choices button.selected { border-color:var(--collection-accent);color:#fff;background:color-mix(in srgb,var(--collection-accent) 20%,#172037); }
+.collection-number-entry { display:flex;grid-column:1/-1;align-items:center;justify-content:space-between;gap:10px;color:#aab5d0;font-size:9px;font-weight:900; }
+.collection-number-entry input { width:110px;padding:7px;border:1px solid #424563;border-radius:7px;color:#ffe6aa;background:#0c1222;font-size:13px;font-weight:900;letter-spacing:2px;text-align:center; }
+.collection-play { display:flex;grid-column:2;grid-row:1/3;align-items:center;justify-content:center;gap:8px;min-width:150px;min-height:43px;padding:10px 14px;border:0;border-radius:9px;color:#101525;background:var(--collection-accent);font-size:9px;font-weight:1000;letter-spacing:.5px;cursor:pointer; }
+.collection-play:disabled { opacity:.45;cursor:not-allowed; }
+.collection-reset { display:flex;grid-column:1/-1;align-items:center;justify-content:center;gap:6px;min-height:28px;font-size:9px; }
+.collection-footnote { display:flex;grid-column:1/-1;align-items:center;gap:5px;margin:0;color:#8995b2;font-size:8px; }
+.collection-footnote svg { color:var(--collection-accent); }
+@media(max-width:520px) {
+  .collection-heading { align-items:flex-start; }
+  .collection-wallet { grid-template-columns:14px auto;padding:7px; }
+  .collection-controls { grid-template-columns:1fr; }
+  .collection-play { grid-column:1;grid-row:auto;width:100%; }
+  .collection-bet-controls { grid-column:1; }
+  .collection-result { grid-template-columns:1fr; }
+  .collection-result>b { grid-column:1;grid-row:auto;text-align:left; }
+}
