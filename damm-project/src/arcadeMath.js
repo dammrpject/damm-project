@@ -8,6 +8,20 @@ export function isCashoutAvailable(multiplier) {
   return multiplier > 1.05
 }
 
+export function qaMultiplierOptions(isArcadeGame) {
+  return isArcadeGame ? [1, 2, 3, 4, 1000] : [1, 2, 3, 4]
+}
+
+export function normalizeQaMultiplier(value, isArcadeGame) {
+  const multiplier = Number(value)
+  const maximum = isArcadeGame ? 1000 : 4
+  return Number.isFinite(multiplier) ? Math.max(1, Math.min(maximum, multiplier)) : 1
+}
+
+export function effectiveQaMultiplier(value, isAdmin) {
+  return normalizeQaMultiplier(value, isAdmin)
+}
+
 export function raceOutcome(randomValue, odds, rtpPercent) {
   const roll = Math.max(0, Math.min(1 - Number.EPSILON, randomValue))
   const rtp = Math.max(0, Math.min(100, rtpPercent)) / 100

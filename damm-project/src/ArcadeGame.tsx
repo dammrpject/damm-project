@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { CarFront, Flag, Gauge, Plane, Rocket, Wallet } from 'lucide-react'
-import { crashMultiplier, isCashoutAvailable, raceOutcome } from './arcadeMath.js'
+import { crashMultiplier, effectiveQaMultiplier, isCashoutAvailable, raceOutcome } from './arcadeMath.js'
 import { clampGameBet, MAX_GAME_BET, maxArcadeSlotBet } from './betLimits.js'
 import GameHistory from './GameHistory'
 import { useGameHistory } from './useGameHistory'
@@ -134,7 +134,8 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
 
   useEffect(() => clearTimer, [])
 
-  const payout = (amount: number, currentMultiplier: number) => Math.round(amount * currentMultiplier * qa.multiplier)
+  const activeQaMultiplier = effectiveQaMultiplier(qa.multiplier, isAdmin)
+  const payout = (amount: number, currentMultiplier: number) => Math.round(amount * currentMultiplier * activeQaMultiplier)
   const slotMaxBet = (id: BetSlot['id']) => maxArcadeSlotBet(betSlots.filter(slot => slot.id !== id && slot.enabled).reduce((total, slot) => total + slot.amount, 0))
   const updateBetSlot = (id: BetSlot['id'], patch: Partial<BetSlot>) => {
     const otherStake = betSlots.filter(slot => slot.id !== id && slot.enabled).reduce((total, slot) => total + slot.amount, 0)
@@ -371,7 +372,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
         {running
           ? <button className="arcade-primary" type="button" disabled>{mode === 'race' ? <><Flag size={17}/> BALAPAN…</> : 'RONDE BERJALAN'}</button>
           : <button className="arcade-primary" type="button" onClick={begin}>{phase === 'idle' ? mode === 'race' ? 'MULAI BALAPAN' : mode === 'flight' ? 'LEPAS LANDAS' : 'LUNCURKAN ROKET' : 'MAIN LAGI'}</button>}
-        <span>QA x{qa.multiplier} · TARGET RTP {qa.simulatedRtp}%</span>
+        <span>{isAdmin ? `PENGALI ADMIN x${activeQaMultiplier} · ` : ''}TARGET RTP {qa.simulatedRtp}%</span>
       </div>
     </div>
     <p className="arcade-disclaimer">Demo lokal saja. Saldo dan hasil sepenuhnya virtual; tidak ada pembayaran atau penarikan.</p>

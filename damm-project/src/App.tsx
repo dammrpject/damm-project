@@ -7,6 +7,7 @@ import FutsalGame, { isFutsalGameId } from './FutsalGame'
 import CollectionGame from './CollectionGame'
 import { COLLECTION_GAMES, getCollectionGame, isCollectionGameId } from './collectionCatalog'
 import { ENGINE_PROFILES } from './engineCatalog'
+import { normalizeQaMultiplier, qaMultiplierOptions } from './arcadeMath.js'
 import GameCover from './GameCover'
 import { canMakeDeposit, consumeDepositCredit, FREE_DAILY_DEPOSITS, grantAdDepositCredit, normalizeDepositQuota } from './depositQuota.js'
 import type { DepositQuota } from './depositQuota.js'
@@ -91,7 +92,7 @@ const loadGameQASettings=():GameQASettings=>{
   const values={...defaultGameQASettings[id],...(stored[id]?{}:legacyOverrides),...saved}
   settings[id]={
    ...values,
-   multiplier:Math.max(1,Math.min(4,Number(values.multiplier)||1)),
+   multiplier:normalizeQaMultiplier(values.multiplier,isArcadeGroupGame(id)),
    scatterTarget:Math.max(3,Math.min(5,Math.round(Number(values.scatterTarget)||3))),
    bonusFrequency:Math.max(0,Math.min(100,Number(values.bonusFrequency)||0)),
    simulatedRtp:Math.max(50,Math.min(100,Number(values.simulatedRtp)||50)),
@@ -105,6 +106,7 @@ const categories = ['Semua','Slot','Arcade','Futsal','Kartu','Lomba Lari','Manci
 const money = (n:number) => 'Rp ' + Math.max(0,n).toLocaleString('id-ID')
 const groups=['Slot','Arcade','Kartu','Lomba Lari','Mancing','Crypto Demo','Taruhan Bola','Togel Demo']
 const gameGroup = (game:Game) => game.id<=22?'Slot':game.id<=26?'Arcade':getCollectionGame(game.id)?.group??'Slot'
+const isArcadeGroupGame = (gameId:number) => isArcadeGameId(gameId)||isFutsalGameId(gameId)
 const read = <T,>(key:string, fallback:T):T => { try { const v=localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback } catch { return fallback } }
 const localDateKey=(date:Date)=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`
 const financialTransactionLabels=new Set(['deposit virtual','penarikan virtual','wd virtual','top up demo','top up demo dari permainan'])
@@ -284,7 +286,8 @@ function AdminView({games,setGames,balance,setBalance,forceMode,setForceMode,gam
    <label className="field-label">Pilih game untuk diatur<select value={selectedGameId} onChange={e=>setSelectedGameId(Number(e.target.value))}>{games.map(game=><option key={game.id} value={game.id}>{game.name}</option>)}</select></label>
    <label className="field-label">Override hasil untuk akun player<select value={forceMode} onChange={e=>{setForceMode(e.target.value);record(`Mode hasil player diubah menjadi ${e.target.value}`)}}><option>Normal</option><option>Force Win (QA)</option><option>Force Lose (QA)</option></select></label>
    <label className="field-label">Peluang payout setelah kombinasi menang · {qa.winChance}%<input type="range" min="0" max="100" value={qa.winChance} onChange={e=>updateGameQA({winChance:Number(e.target.value)})}/></label>
-   <label className="field-label">Multiplier QA · x{qa.multiplier}<select value={qa.multiplier} onChange={e=>updateGameQA({multiplier:Number(e.target.value)})}>{[1,2,3,4].map(v=><option key={v} value={v}>x{v}</option>)}</select></label>
+   <label className="field-label">{isArcadeGroupGame(selectedGameId)?'Pengali Admin Arcade':'Multiplier QA'} · x{qa.multiplier}<select value={qa.multiplier} onChange={e=>updateGameQA({multiplier:Number(e.target.value)})}>{qaMultiplierOptions(isArcadeGroupGame(selectedGameId)).map(v=><option key={v} value={v}>{v===1000?'x1000 · Admin Arcade':`x${v}`}</option>)}</select></label>
+   {isArcadeGroupGame(selectedGameId)&&<p className="subtle">Pengali x1000 hanya tersedia untuk owner pada game kelompok Arcade, termasuk Futsal; player tidak menerima x1000.</p>}
    <label className="field-label">Target Scatter untuk Free Spins<select value={qa.scatterTarget} onChange={e=>updateGameQA({scatterTarget:Number(e.target.value)})}>{[3,4,5].map(v=><option key={v} value={v}>{v} Scatter</option>)}</select></label>
    <label className="field-label">Peluang Scatter per simbol · {qa.scatterChance}%<input type="range" min="0" max="15" step="0.1" value={qa.scatterChance} onChange={e=>updateGameQA({scatterChance:Number(e.target.value)})}/></label>
    <label className="field-label">Frekuensi bonus QA · {qa.bonusFrequency}%<input type="range" min="0" max="100" value={qa.bonusFrequency} onChange={e=>updateGameQA({bonusFrequency:Number(e.target.value)})}/></label>

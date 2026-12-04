@@ -11,7 +11,7 @@ Satu paket gabungan dari fondasi platform dan seluruh pekerjaan Stage 3.1–3.6.
 - Deposit kredit demo dibatasi lima kali per hari (reset pukul 00.00 waktu lokal). Sesudahnya, iklan berhadiah demo membuka satu deposit tambahan.
 - Taruhan maksimal Rp1.200.000 per ronde; dua slot taruhan arcade berbagi batas total tersebut.
 - Promosi/reward demo dan pengumuman lobby.
-- Dashboard owner: overview, pengelolaan status katalog, kontrol saldo virtual, TEST MODE, parameter QA, log, dan pengaturan pengumuman.
+- Dashboard owner: overview, pengelolaan status katalog, kontrol saldo virtual, TEST MODE, parameter QA, log, dan pengaturan pengumuman. Test Mode menyediakan multiplier hingga x1000 khusus owner pada game kelompok Arcade, termasuk Futsal; player tidak menerima multiplier x1000 dan semua hasil tetap berupa kredit virtual.
 - Satu engine bersama dengan 22 profil game slot bertema orisinal. Semua game slot memakai aturan yang sama: kemenangan harus tersambung mulai dari tiga gulungan paling kiri, lalu hanya simbol pemenang (dan Wild penggantinya) yang pecah dan runtuh; papan tanpa kombinasi menang tidak memicu efek pecah.
 - Empat game arcade orisinal dengan mesin terpisah: Cosmic Cashout (roket/crash), Skybound Flight (checkpoint penerbangan), Neon Grand Prix (balapan), dan Futsal Penalty Rush (lima tendangan penalti dengan pilihan arah).
 - Tiga puluh permainan koleksi dengan enam mesin keluarga: lima permainan kartu, lima balapan lari, lima permainan memancing, lima prediksi grafik crypto simulasi, lima pertandingan sepak bola fiksi, serta lima undian angka virtual.

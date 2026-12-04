@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { crashMultiplier, isCashoutAvailable, raceOutcome } from '../src/arcadeMath.js'
+import { crashMultiplier, effectiveQaMultiplier, isCashoutAvailable, normalizeQaMultiplier, qaMultiplierOptions, raceOutcome } from '../src/arcadeMath.js'
 
 test('crash multiplier uses the configured RTP and has a safe minimum', () => {
   assert.equal(crashMultiplier(0, 95), 1.01)
@@ -14,6 +14,22 @@ test('cashout is unavailable until the multiplier rises above x1.05', () => {
   assert.equal(isCashoutAvailable(1), false)
   assert.equal(isCashoutAvailable(1.05), false)
   assert.equal(isCashoutAvailable(1.06), true)
+})
+
+test('admin x1000 multiplier is selectable only for Arcade and payout is restricted to owner', async () => {
+  assert.deepEqual(qaMultiplierOptions(true), [1, 2, 3, 4, 1000])
+  assert.deepEqual(qaMultiplierOptions(false), [1, 2, 3, 4])
+  assert.equal(normalizeQaMultiplier(1000, true), 1000)
+  assert.equal(normalizeQaMultiplier(1000, false), 4)
+  assert.equal(normalizeQaMultiplier(-1, true), 1)
+  assert.equal(normalizeQaMultiplier('invalid', true), 1)
+  assert.equal(effectiveQaMultiplier(1000, true), 1000)
+  assert.equal(effectiveQaMultiplier(1000, false), 4)
+  const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  assert.match(app, /const isArcadeGroupGame = \(gameId:number\) => isArcadeGameId\(gameId\)\|\|isFutsalGameId\(gameId\)/)
+  assert.match(app, /qaMultiplierOptions\(isArcadeGroupGame\(selectedGameId\)\)/)
+  const futsal = await readFile(new URL('../src/FutsalGame.tsx', import.meta.url), 'utf8')
+  assert.match(futsal, /effectiveQaMultiplier\(qa\.multiplier, isAdmin\)/)
 })
 
 test('race outcome maps odds to RTP-weighted wins and a no-win result', () => {

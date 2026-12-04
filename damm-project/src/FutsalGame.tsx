@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Goal, RotateCcw, Trophy, Wallet } from 'lucide-react'
+import { effectiveQaMultiplier } from './arcadeMath.js'
 import { futsalPayout, isGoal, keeperDirectionForShot } from './futsalMath.js'
 import GameHistory from './GameHistory'
 import { useGameHistory } from './useGameHistory'
@@ -28,6 +29,7 @@ export function isFutsalGameId(id: number) {
 
 export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin, onGameLog }: Props) {
   const { history, recordGame, storageError, resultCounts } = useGameHistory(26)
+  const activeQaMultiplier = effectiveQaMultiplier(qa.multiplier, isAdmin)
   const [bet, setBet] = useState(1000)
   const [phase, setPhase] = useState<Phase>('ready')
   const [shots, setShots] = useState<Shot[]>([])
@@ -74,7 +76,7 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
 
     if (shotNumber < MAX_SHOTS) return
 
-    const win = futsalPayout(bet, nextScore, qa.simulatedRtp, qa.multiplier)
+    const win = futsalPayout(bet, nextScore, qa.simulatedRtp, activeQaMultiplier)
     setLastWin(win)
     setPhase('complete')
     phaseRef.current = 'complete'
@@ -126,7 +128,7 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
         ? <div className="futsal-shoot-controls">{DIRECTIONS.map((direction,index)=><button type="button" key={direction} onClick={()=>shoot(index)}><Goal size={15}/>{direction}</button>)}</div>
         : <button className="futsal-start" type="button" onClick={begin}>{phase === 'complete' ? <><RotateCcw size={15}/> MAIN LAGI</> : 'MULAI PERTANDINGAN'}</button>}
     </div>
-    <div className="futsal-footnote">RTP target {qa.simulatedRtp}% · Taruhan maks {money(MAX_GAME_BET)} · Demo lokal.</div>
+    <div className="futsal-footnote">{isAdmin ? `Pengali admin x${activeQaMultiplier} · ` : ''}RTP target {qa.simulatedRtp}% · Taruhan maks {money(MAX_GAME_BET)} · Demo lokal.</div>
     <GameHistory title="FUTSAL" entries={history} storageError={storageError} resultCounts={resultCounts}/>
   </section>
 }
