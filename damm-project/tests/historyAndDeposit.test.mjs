@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { canMakeDeposit, consumeDepositCredit, FREE_DAILY_DEPOSITS, grantAdDepositCredit, normalizeDepositQuota } from '../src/depositQuota.js'
-import { gameHistoryKey, gameResultCountsKey, incrementGameResultCounts, normalizeGameHistory, normalizeGameResultCounts, prependGameHistory, shouldForceLossForGame, summarizeGameResults } from '../src/gameHistoryStore.js'
+import { gameHistoryKey, gameResultCountsKey, incrementGameResultCounts, normalizeGameHistory, normalizeGameResultCounts, prependGameHistory, readRecentGameHistory, shouldForceLossForGame, summarizeGameResults } from '../src/gameHistoryStore.js'
 import { clampGameBet, MAX_GAME_BET, maxArcadeSlotBet } from '../src/betLimits.js'
 
 test('daily deposit quota resets at the date boundary and grants exactly five free deposits', () => {
@@ -58,6 +58,28 @@ test('game result counts are cumulative, normalized, and force losses only for n
   for (const gameId of [23, 24, 25, 26]) {
     assert.equal(shouldForceLossForGame(gameId, { wins: 3, losses: 0 }), false)
   }
+})
+
+test('home recent-play history combines game histories and sorts newest first', () => {
+  const early = { id: `${Date.UTC(2026, 0, 1).toString(36)}-a`, time: '1 Jan 2026 10.00', bet: 500, payout: 0, summary: 'loss', outcome: 'loss' }
+  const late = { id: `${Date.UTC(2026, 0, 3).toString(36)}-b`, time: '3 Jan 2026 10.00', bet: 1000, payout: 2000, summary: 'win', outcome: 'win' }
+  const data = {
+    [gameHistoryKey(1)]: JSON.stringify([early]),
+    [gameHistoryKey(2)]: JSON.stringify([late]),
+  }
+  const recent = readRecentGameHistory([{ id: 1, name: 'Game One' }, { id: 2, name: 'Game Two' }], {
+    getItem: key => data[key] ?? null,
+  }, 1)
+  assert.equal(recent.length, 1)
+  assert.equal(recent[0].gameName, 'Game Two')
+  assert.equal(recent[0].summary, 'win')
+})
+
+test('home page renders recent-play history and links entries back to their games', async () => {
+  const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  assert.match(app, /readRecentGameHistory\(games,localStorage,8\)/)
+  assert.match(app, /Riwayat bermain/)
+  assert.match(app, /openGame\(game\)/)
 })
 
 test('game history displays lifetime result totals and stores an explicit date and time', async () => {

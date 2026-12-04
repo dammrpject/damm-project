@@ -10,6 +10,16 @@ export function gameResultCountsKey(gameId) {
   return `damm_game_result_counts_${gameId}`
 }
 
+function historyTimestamp(entry) {
+  const idPrefix = entry.id.split('-', 1)[0]
+  if (/^[a-z0-9]{8,}$/i.test(idPrefix)) {
+    const timestamp = Number.parseInt(idPrefix, 36)
+    if (Number.isFinite(timestamp)) return timestamp
+  }
+  const parsedTime = Date.parse(entry.time)
+  return Number.isFinite(parsedTime) ? parsedTime : 0
+}
+
 export function normalizeGameHistory(value) {
   if (!Array.isArray(value)) return []
   return value
@@ -23,6 +33,26 @@ export function normalizeGameHistory(value) {
       (entry.outcome === 'win' || entry.outcome === 'loss' || entry.outcome === 'push'),
     )
     .slice(0, MAX_GAME_HISTORY)
+}
+
+export function readRecentGameHistory(games, storage, limit = 8) {
+  const recent = []
+  for (const game of games) {
+    try {
+      const stored = storage.getItem(gameHistoryKey(game.id))
+      const entries = normalizeGameHistory(stored ? JSON.parse(stored) : [])
+      for (const entry of entries) {
+        recent.push({ ...entry, gameId: game.id, gameName: game.name, sortTime: historyTimestamp(entry) })
+      }
+    } catch (error) {
+      console.error(`Unable to load home history for game ${game.id}.`, error)
+    }
+  }
+  const maxEntries = Number.isInteger(limit) && limit >= 0 ? limit : 8
+  return recent
+    .sort((left, right) => right.sortTime - left.sortTime)
+    .slice(0, maxEntries)
+    .map(({ sortTime, ...entry }) => entry)
 }
 
 export function summarizeGameResults(history) {
