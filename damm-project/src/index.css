@@ -119,3 +119,23 @@
 .player-rank-summary b{padding:4px 7px;border-radius:6px;background:#352652;color:#d9bdff;font-size:9px}
 .player-rank-summary span{color:#9ba9cb;font-size:9px}
 @media(max-width:600px){.leaderboard-row.current{margin:0 -17px}.leaderboard-row{gap:9px}.leaderboard-row>strong{font-size:10px}.player-rank-summary{align-items:flex-start;flex-direction:column;gap:5px}}
+.level-summary-card{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center;margin-bottom:16px;padding:20px;border:1px solid #35456b;border-radius:14px;background:linear-gradient(120deg,#1d2345,#121a32)}
+.level-summary-card>div:first-child{display:flex;flex-direction:column;gap:4px}
+.level-summary-card small{color:#8f9dbd;font-size:8px;font-weight:900;letter-spacing:1px}
+.level-summary-card strong{color:#fff;font:900 34px 'Space Grotesk',sans-serif}
+.level-summary-card b{color:#d2b1ff;font-size:11px}
+.level-progress-copy{display:flex;flex-direction:column;gap:9px;color:#cad4ea;font-size:10px}
+.level-progress-track{height:9px;overflow:hidden;border-radius:99px;background:#293351}
+.level-progress-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#9b72ff,#5ee2bb);box-shadow:0 0 14px #9b72ff55}
+.level-progress-copy>small{font-size:8px;letter-spacing:0}
+.level-rank-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.level-rank-card{display:flex;min-height:145px;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border:1px solid #303a5e;border-radius:12px;background:#11182f;opacity:.72}
+.level-rank-card.unlocked{border-color:#5b4b8c;background:linear-gradient(145deg,#28234b,#141b34);opacity:1}
+.level-rank-card.next{border-color:#65dcb1;box-shadow:0 0 18px #65dcb122}
+.level-rank-number{color:#9ba9cb;font-size:8px;font-weight:900;letter-spacing:1px}
+.level-rank-card h2{margin:0;color:#e8eaff;font:800 15px 'Space Grotesk',sans-serif}
+.level-rank-card strong{color:#91efc9;font-size:10px}
+.level-rank-card p{margin:0;color:#9aa8c8;font-size:8px;line-height:1.5}
+.level-rank-card>small{margin-top:auto;color:#b9c5e0;font-size:8px}
+.level-benefit-note{margin-top:14px;color:#8290b0;font-size:9px;line-height:1.6}
+@media(max-width:700px){.level-summary-card{grid-template-columns:1fr;gap:12px}.level-rank-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

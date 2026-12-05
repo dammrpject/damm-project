@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { crashMultiplier, effectiveQaMultiplier, isCashoutAvailable, normalizeQaMultiplier, qaMultiplierOptions, raceOutcome } from '../src/arcadeMath.js'
+import { crashMultiplier, effectiveQaMultiplier, isCashoutAvailable, normalizeQaMultiplier, qaMultiplierOptions, raceOutcome, risingMultiplier } from '../src/arcadeMath.js'
 
 test('crash multiplier uses the configured RTP and has a safe minimum', () => {
   assert.equal(crashMultiplier(0, 95), 1.01)
@@ -16,6 +16,13 @@ test('cashout is unavailable until the multiplier rises above x1.05', () => {
   assert.equal(isCashoutAvailable(1.06), true)
 })
 
+test('arcade multiplier grows in tenth steps like a continuous cashout curve', () => {
+  assert.equal(risingMultiplier(0), 1)
+  assert.equal(risingMultiplier(0.3), 1.1)
+  assert.equal(risingMultiplier(0.6), 1.2)
+  assert.equal(risingMultiplier(-1), 1)
+})
+
 test('admin x1000 multiplier is selectable only for Arcade and payout is restricted to owner', async () => {
   assert.deepEqual(qaMultiplierOptions(true), [1, 2, 3, 4, 1000])
   assert.deepEqual(qaMultiplierOptions(false), [1, 2, 3, 4])
@@ -26,10 +33,12 @@ test('admin x1000 multiplier is selectable only for Arcade and payout is restric
   assert.equal(effectiveQaMultiplier(1000, true), 1000)
   assert.equal(effectiveQaMultiplier(1000, false), 4)
   const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
-  assert.match(app, /const isArcadeGroupGame = \(gameId:number\) => isArcadeGameId\(gameId\)\|\|isFutsalGameId\(gameId\)/)
+  assert.match(app, /const isArcadeGroupGame = \(gameId:number\) => isArcadeGameId\(gameId\)\|\|isFutsalGameId\(gameId\)\|\|isTradingGameId\(gameId\)/)
   assert.match(app, /qaMultiplierOptions\(isArcadeGroupGame\(selectedGameId\)\)/)
   const futsal = await readFile(new URL('../src/FutsalGame.tsx', import.meta.url), 'utf8')
   assert.match(futsal, /effectiveQaMultiplier\(qa\.multiplier, isAdmin\)/)
+  assert.match(futsal, /AUTO SPIN/)
+  assert.match(futsal, /Math\.random\(\) \* DIRECTIONS\.length/)
 })
 
 test('race outcome maps odds to RTP-weighted wins and a no-win result', () => {
@@ -58,7 +67,10 @@ test('the three original arcade games are catalogued and routed to their own eng
   assert.match(arcade, /enabled: false, amount: 1000, autoCashout: 3/)
   assert.match(arcade, /autoBets\.forEach\(bet => collectSlot\(bet\.id, bet\.autoCashout, true\)\)/)
   assert.match(arcade, /damm_arcade_history_\$\{gameId\}/)
-  assert.match(arcade, /rocket-flight-path/)
+  assert.match(arcade, /arcade-growth-chart/)
+  assert.match(arcade, /requestAnimationFrame\(animateMultiplier\)/)
+  assert.match(arcade, /arcade-growth-chart/)
+  assert.match(arcade, /AUTO SPIN/)
   assert.match(app, /game-room-credit/)
   assert.match(app, /TOP UP SALDO/)
   assert.match(app, /DepositForm topup=\{topup\}/)

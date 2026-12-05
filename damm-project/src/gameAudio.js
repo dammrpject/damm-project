@@ -18,8 +18,8 @@ function seededRandom(seed) {
 }
 
 export function getGameMusicProfile(gameId, scene = 'main') {
-  if (!Number.isInteger(gameId) || gameId < 1 || gameId > 66) {
-    throw new RangeError('gameId must be an integer between 1 and 66')
+  if (!Number.isInteger(gameId) || gameId < 1 || gameId > 67) {
+    throw new RangeError('gameId must be an integer between 1 and 67')
   }
   if (scene !== 'main' && scene !== 'scatter') {
     throw new RangeError('scene must be main or scatter')

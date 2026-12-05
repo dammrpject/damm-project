@@ -249,11 +249,11 @@ test('every paying symbol has a distinct, positive relative value within its gam
   assert.ok(Math.abs(symbolValueFactor('TILE') - 0.0044) < 1e-12)
 })
 
-test('all twenty-six game covers have dedicated original vector motifs', async () => {
+test('all twenty-seven game covers have dedicated original vector motifs', async () => {
   const { readFile } = await import('node:fs/promises')
   const cover = await readFile(new URL('../src/GameCover.tsx', import.meta.url), 'utf8')
   const motifs = cover.match(/'M[0-9]/g) || []
-  assert.equal(motifs.length, 26)
+  assert.equal(motifs.length, 27)
   assert.match(cover, /aria-label=/)
 })
 

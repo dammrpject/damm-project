@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { CarFront, Flag, Gauge, Plane, Rocket, Wallet } from 'lucide-react'
-import { crashMultiplier, effectiveQaMultiplier, isCashoutAvailable, raceOutcome } from './arcadeMath.js'
+import { crashMultiplier, effectiveQaMultiplier, isCashoutAvailable, risingMultiplier } from './arcadeMath.js'
 import { clampGameBet, MAX_GAME_BET, maxArcadeSlotBet } from './betLimits.js'
 import GameAudioControl from './GameAudioControl'
 import GameHistory from './GameHistory'
@@ -13,7 +13,7 @@ import './ArcadeGame.css'
 export type ArcadeGameId = 23 | 24 | 25
 type Mode = 'space' | 'flight' | 'race'
 type Phase = 'idle' | 'running' | 'bust' | 'finished'
-type BetSlot = { id: 1 | 2; enabled: boolean; amount: number; autoCashout: number; car: number }
+type BetSlot = { id: 1 | 2; enabled: boolean; amount: number; autoCashout: number }
 type ActiveBet = BetSlot & { settled: boolean; payout: number; cashoutAt: number | null }
 type Props = {
   gameId: ArcadeGameId
@@ -26,8 +26,6 @@ type Props = {
 }
 
 const money = (amount: number) => `Rp ${Math.max(0, Math.round(amount)).toLocaleString('id-ID')}`
-const RACE_ODDS = [2.4, 3.6, 5.5]
-const FLIGHT_CHECKPOINTS = [1.15, 1.35, 1.6, 2, 2.5, 3.2, 4, 5, 6.5, 8, 10, 12, 15, 20, 25, 30]
 const AUTO_CASHOUTS = [0, 1.25, 1.5, 2, 3, 5, 10, 20]
 const CARS = [
   { name: 'AURORA', color: '#67e6ec' },
@@ -38,12 +36,12 @@ const COMPETITORS = [...CARS, { name: 'RIVAL', color: '#c4cce1' }]
 const GAME_INFO: Record<ArcadeGameId, { mode: Mode; title: string; subtitle: string; accent: string }> = {
   23: { mode: 'space', title: 'COSMIC CASHOUT', subtitle: 'Luncurkan roket dan amankan taruhan sebelum sinyal terputus.', accent: '#75d9ff' },
   24: { mode: 'flight', title: 'SKYBOUND FLIGHT', subtitle: 'Lewati checkpoint udara dan atur auto-cashout untuk tiap taruhan.', accent: '#8de8d1' },
-  25: { mode: 'race', title: 'NEON GRAND PRIX', subtitle: 'Pilih mobil berbeda untuk tiap slot dan lihat siapa yang finis pertama.', accent: '#ff78c8' },
+  25: { mode: 'race', title: 'NEON GRAND PRIX', subtitle: 'Pacuan progresif seperti cashout: amankan taruhan sebelum balapan berakhir.', accent: '#ff78c8' },
 }
 
 const newBetSlots = (): BetSlot[] => [
-  { id: 1, enabled: true, amount: 1000, autoCashout: 2, car: 0 },
-  { id: 2, enabled: false, amount: 1000, autoCashout: 3, car: 1 },
+  { id: 1, enabled: true, amount: 1000, autoCashout: 2 },
+  { id: 2, enabled: false, amount: 1000, autoCashout: 3 },
 ]
 
 function readMultiplierHistory(gameId: ArcadeGameId) {
@@ -59,11 +57,6 @@ export function isArcadeGameId(id: number): id is ArcadeGameId {
   return id === 23 || id === 24 || id === 25
 }
 
-function flightCheckpoint(step: number) {
-  if (step < FLIGHT_CHECKPOINTS.length) return FLIGHT_CHECKPOINTS[step]
-  return FLIGHT_CHECKPOINTS[FLIGHT_CHECKPOINTS.length - 1] * 1.35 ** (step - FLIGHT_CHECKPOINTS.length + 1)
-}
-
 export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa, isAdmin, onSpinLog }: Props) {
   const { mode, title, subtitle, accent } = GAME_INFO[gameId]
   const { history, recordGame, storageError, resultCounts } = useGameHistory(gameId)
@@ -75,10 +68,11 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
   const [canCollect, setCanCollect] = useState(false)
   const [message, setMessage] = useState('Pilih satu atau dua taruhan, lalu mulai permainan.')
   const [lastWin, setLastWin] = useState(0)
-  const [raceProgress, setRaceProgress] = useState(0)
-  const [raceWinner, setRaceWinner] = useState<number | null>(null)
+  const [autoSpin, setAutoSpin] = useState(false)
   const [multiplierHistory, setMultiplierHistory] = useState<number[]>(() => readMultiplierHistory(gameId))
   const timerRef = useRef<number | null>(null)
+  const frameRef = useRef<number | null>(null)
+  const autoSpinRef = useRef(false)
   const phaseRef = useRef<Phase>('idle')
   const multiplierRef = useRef(1)
   const activeBetsRef = useRef<ActiveBet[]>([])
@@ -100,6 +94,8 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
   const clearTimer = () => {
     if (timerRef.current !== null) window.clearInterval(timerRef.current)
     timerRef.current = null
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current)
+    frameRef.current = null
   }
   const addHistory = (value: number) => {
     const nextValue = Number(value.toFixed(2))
@@ -129,8 +125,8 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
     setCanCollect(false)
     setMessage('Pilih satu atau dua taruhan, lalu mulai permainan.')
     setLastWin(0)
-    setRaceProgress(0)
-    setRaceWinner(null)
+    autoSpinRef.current = false
+    setAutoSpin(false)
     setBetSlots(newBetSlots())
     setActiveBetsSync([])
     return clearTimer
@@ -201,11 +197,15 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
     const selectedSlots = betSlots.filter(slot => slot.enabled)
     if (!selectedSlots.length) {
       setMessage('Aktifkan setidaknya satu slot taruhan.')
+      autoSpinRef.current = false
+      setAutoSpin(false)
       return
     }
     const totalStake = selectedSlots.reduce((total, slot) => total + slot.amount, 0)
     if (balance < totalStake) {
       setMessage(`Saldo game tidak cukup untuk ${money(totalStake)} taruhan.`)
+      autoSpinRef.current = false
+      setAutoSpin(false)
       return
     }
 
@@ -216,53 +216,11 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
     setMultiplier(1)
     setCanCollect(false)
     setLastWin(0)
-    setRaceProgress(0)
-    setRaceWinner(null)
     setBalance(previous => Math.max(0, previous - totalStake))
     playAudio('spin')
     onSpinLog(`${title}: ${selectedSlots.length} taruhan dimulai dengan total ${money(totalStake)}.`)
 
     const forced = !isAdmin ? forceMode : 'Normal'
-    if (mode === 'race') {
-      const winner = forced === 'Force Win (QA)'
-        ? selectedSlots[0].car
-        : forced === 'Force Lose (QA)'
-          ? -1
-          : raceOutcome(Math.random(), RACE_ODDS, activeRtp)
-      let elapsed = 0
-      timerRef.current = window.setInterval(() => {
-        elapsed += 1
-        setRaceProgress(Math.min(1, elapsed / 6))
-        if (elapsed < 6) return
-        clearTimer()
-        setRaceWinner(winner)
-        const resultMultiplier = winner < 0 ? 1 : RACE_ODDS[winner]
-        setMultiplier(resultMultiplier)
-        setPhase('finished')
-        const results = roundBets.map(bet => {
-          const won = winner >= 0 && bet.car === winner
-          const amount = won ? payout(bet.amount, RACE_ODDS[bet.car]) : 0
-          return { ...bet, settled: true, payout: amount, cashoutAt: won ? RACE_ODDS[bet.car] : null }
-        })
-        setActiveBetsSync(results)
-        const totalPayout = results.reduce((total, bet) => total + bet.payout, 0)
-        recordGame({ bet: totalStake, payout: totalPayout, summary: `${winner < 0 ? 'Rival' : CARS[winner].name} finis pertama`, outcome: totalPayout > 0 ? 'win' : 'loss' })
-        playAudio(totalPayout > 0 ? 'win' : 'lose')
-        if (totalPayout > 0) {
-          setLastWin(totalPayout)
-          setMessage(`${CARS[winner].name} finis pertama. Total hadiah: ${money(totalPayout)}.`)
-          setBalance(previous => previous + totalPayout)
-          onSpinLog(`${title}: ${CARS[winner].name} menang · hadiah ${money(totalPayout)}.`)
-        } else {
-          setLastWin(0)
-          setMessage(winner < 0 ? 'Mobil rival finis pertama. Semua taruhan pilihan kalah.' : `${CARS[winner].name} finis pertama. Tidak ada taruhan pada mobil itu.`)
-          onSpinLog(`${title}: mobil pilihan tidak menang.`)
-        }
-        addHistory(resultMultiplier)
-      }, 1000)
-      return
-    }
-
     const crashAt = forced === 'Force Win (QA)'
       ? 100
       : forced === 'Force Lose (QA)'
@@ -280,23 +238,25 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
       setMultiplier(nextMultiplier)
     }
 
-    if (mode === 'space') {
-      const startedAt = performance.now()
-      timerRef.current = window.setInterval(() => {
-        const elapsedSeconds = (performance.now() - startedAt) / 1000
-        const nextMultiplier = Number(Math.exp(elapsedSeconds * 0.32).toFixed(2))
-        advanceMultiplier(nextMultiplier, 'Roket kehilangan sinyal!')
-      }, 50)
-      return
+    const reason = mode === 'space' ? 'Roket kehilangan sinyal!' : mode === 'flight' ? 'Pesawat terkena turbulensi!' : 'Balapan berakhir!'
+    const startedAt = performance.now()
+    const animateMultiplier = (now: number) => {
+      if (phaseRef.current !== 'running') return
+      const elapsedSeconds = (now - startedAt) / 1000
+      const nextMultiplier = risingMultiplier(elapsedSeconds)
+      advanceMultiplier(nextMultiplier, reason)
+      if (phaseRef.current === 'running') frameRef.current = requestAnimationFrame(animateMultiplier)
     }
-
-    let step = 0
-    timerRef.current = window.setInterval(() => {
-      const nextCheckpoint = flightCheckpoint(step)
-      advanceMultiplier(nextCheckpoint, 'Pesawat terkena turbulensi!')
-      step += 1
-    }, 850)
+    frameRef.current = requestAnimationFrame(animateMultiplier)
   }
+
+  useEffect(() => {
+    if (phase !== 'bust' || !autoSpin) return
+    const timer = window.setTimeout(() => {
+      if (autoSpinRef.current) begin()
+    }, 850)
+    return () => window.clearTimeout(timer)
+  }, [phase, autoSpin])
 
   const totalStake = betSlots.filter(slot => slot.enabled).reduce((total, slot) => total + slot.amount, 0)
   const running = phase === 'running'
@@ -304,14 +264,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
   const flightProgress = Math.min(1, Math.log(Math.max(1, multiplier)) / Math.log(20))
   const rocketPosition = { left: `${8 + flightProgress * 76}%`, bottom: `${8 + flightProgress * 70}%` }
   const planePosition = { left: `${8 + flightProgress * 74}%`, bottom: `${18 + flightProgress * 48}%` }
-  const racePosition = (index: number) => {
-    if (raceProgress >= 1) {
-      if (raceWinner === index) return '91%'
-      if (raceWinner === -1) return index === 3 ? '91%' : `${54 + index * 6}%`
-      return `${55 + index * 6}%`
-    }
-    return `${raceProgress * (68 + index * 3)}%`
-  }
+  const racePosition = (index: number) => `${flightProgress * (68 + index * 3)}%`
 
   return <section className={`arcade-engine arcade-${mode}`} style={{ '--arcade-accent': accent } as CSSProperties}>
     <header className="arcade-heading">
@@ -320,9 +273,13 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
     </header>
 
     <div className={`arcade-scene ${running ? 'is-running' : ''} ${finished ? 'is-finished' : ''}`}>
+      <svg className="arcade-growth-chart" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id={`arcade-growth-${gameId}`} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor={accent} stopOpacity=".08"/><stop offset="1" stopColor={accent} stopOpacity=".9"/></linearGradient></defs>
+        <path className="arcade-growth-glow" d="M 28 455 C 150 430, 145 380, 260 360 S 395 340, 475 282 S 600 260, 690 205 S 835 145, 972 40" pathLength="1" style={{ strokeDashoffset: 1 - flightProgress }}/>
+        <path className="arcade-growth-line" d="M 28 455 C 150 430, 145 380, 260 360 S 395 340, 475 282 S 600 260, 690 205 S 835 145, 972 40" pathLength="1" style={{ strokeDashoffset: 1 - flightProgress }}/>
+      </svg>
       {mode === 'space' && <>
         <div className="arcade-stars"/><div className="arcade-planet"/>
-        <div className="rocket-flight-path"/>
         <div className="arcade-vehicle rocket" style={rocketPosition}><Rocket size={68}/><i/></div>
         <span className="arcade-scene-label">MISSION CONTROL</span>
       </>}
@@ -342,9 +299,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
         </div>)}
         <div className="race-finish"><Flag size={19}/><span>FINISH</span></div>
       </div>}
-      <div className="arcade-multiplier"><small>{running ? mode === 'race' ? 'BALAPAN BERLANGSUNG' : 'PENGALI SAAT INI' : phase === 'bust' ? 'RONDE BERAKHIR' : 'PENGALI'}</small><strong className={phase === 'bust' ? 'busted' : ''}>x{multiplier.toFixed(2)}</strong>
-        {mode === 'race' && raceWinner !== null && <span className="arcade-winner">{raceWinner < 0 ? 'RIVAL MENANG' : `${CARS[raceWinner].name} MENANG`}</span>}
-      </div>
+      <div className="arcade-multiplier"><small>{running ? 'PENGALI SAAT INI' : phase === 'bust' ? 'RONDE BERAKHIR' : 'PENGALI'}</small><strong className={phase === 'bust' ? 'busted' : ''}>x{multiplier.toFixed(2)}</strong></div>
       {mode === 'space' && <div className="arcade-altimeter"><Gauge size={14}/>{running ? 'ROKET MELAJU' : 'SIAP DILUNCURKAN'}</div>}
     </div>
 
@@ -366,12 +321,10 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
         return <article className={`arcade-bet-slot ${slot.enabled ? 'enabled' : ''}`} key={slot.id}>
           <label className="bet-slot-toggle"><input type="checkbox" checked={slot.enabled} disabled={running} onChange={event=>updateBetSlot(slot.id,{enabled:event.target.checked})}/><b>TARUHAN {slot.id}</b><span>{slot.enabled ? 'AKTIF' : 'NONAKTIF'}</span></label>
           <label className="bet-slot-field"><small>NOMINAL · MAKS {money(slotMaxBet(slot.id))}</small><input type="number" min="500" max={slotMaxBet(slot.id)} step="500" value={slot.amount} disabled={running||!slot.enabled} onChange={event=>updateBetSlot(slot.id,{amount:Number(event.target.value)||500})}/></label>
-          {mode === 'race'
-            ? <label className="bet-slot-field"><small>PILIH MOBIL</small><select value={slot.car} disabled={running||!slot.enabled} onChange={event=>updateBetSlot(slot.id,{car:Number(event.target.value)})}>{CARS.map((car,index)=><option value={index} key={car.name}>{car.name} · x{RACE_ODDS[index].toFixed(1)}</option>)}</select></label>
-            : <label className="bet-slot-field"><small>AUTO-CASHOUT</small><select value={slot.autoCashout} disabled={running||!slot.enabled} onChange={event=>updateBetSlot(slot.id,{autoCashout:Number(event.target.value)})}>{AUTO_CASHOUTS.map(value=><option value={value} key={value}>{value === 0 ? 'Manual' : `Otomatis x${value.toFixed(2)}`}</option>)}</select></label>}
+          <label className="bet-slot-field"><small>AUTO-CASHOUT</small><select value={slot.autoCashout} disabled={running||!slot.enabled} onChange={event=>updateBetSlot(slot.id,{autoCashout:Number(event.target.value)})}>{AUTO_CASHOUTS.map(value=><option value={value} key={value}>{value === 0 ? 'Manual' : `Otomatis x${value.toFixed(2)}`}</option>)}</select></label>
           {activeBet && <div className={`active-bet-status ${activeBet.settled ? activeBet.payout ? 'won' : 'lost' : ''}`}>
-            <span>{activeBet.settled ? activeBet.payout ? `AMAN x${activeBet.cashoutAt?.toFixed(2)}` : 'KALAH' : mode === 'race' ? `PILIHAN ${CARS[activeBet.car].name}` : activeBet.autoCashout ? `TARGET x${activeBet.autoCashout.toFixed(2)}` : 'MANUAL'}</span>
-            {running && mode !== 'race' && !activeBet.settled && <button type="button" disabled={!canCollect} onClick={()=>collectSlot(activeBet.id,multiplierRef.current)}>AMANKAN {money(payout(activeBet.amount,multiplier))}</button>}
+            <span>{activeBet.settled ? activeBet.payout ? `AMAN x${activeBet.cashoutAt?.toFixed(2)}` : 'KALAH' : activeBet.autoCashout ? `TARGET x${activeBet.autoCashout.toFixed(2)}` : 'MANUAL'}</span>
+            {running && !activeBet.settled && <button type="button" disabled={!canCollect} onClick={()=>collectSlot(activeBet.id,multiplierRef.current)}>AMANKAN {money(payout(activeBet.amount,multiplier))}</button>}
             {activeBet.settled && activeBet.payout > 0 && <b>{money(activeBet.payout)}</b>}
           </div>}
         </article>
@@ -384,6 +337,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
         {running
           ? <button className="arcade-primary" type="button" disabled>{mode === 'race' ? <><Flag size={17}/> BALAPAN…</> : 'RONDE BERJALAN'}</button>
           : <button className="arcade-primary" type="button" onClick={begin}>{phase === 'idle' ? mode === 'race' ? 'MULAI BALAPAN' : mode === 'flight' ? 'LEPAS LANDAS' : 'LUNCURKAN ROKET' : 'MAIN LAGI'}</button>}
+        <button className={`arcade-auto ${autoSpin ? 'active' : ''}`} type="button" onClick={()=>{const next=!autoSpin;autoSpinRef.current=next;setAutoSpin(next);if(next&&!running&&phase!=='bust')begin()}}>{autoSpin?'HENTIKAN AUTO':'AUTO SPIN'}</button>
         <span>{isAdmin ? `PENGALI ADMIN x${activeQaMultiplier} · ` : ''}RTP PEMAIN {activeRtp}% · HADIAH MAKS x5 BET</span>
       </div>
     </div>

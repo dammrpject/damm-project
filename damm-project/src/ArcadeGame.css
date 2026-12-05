@@ -87,6 +87,29 @@
 .arcade-scene.is-finished { filter: saturate(.82); }
 .arcade-scene.is-running { box-shadow: inset 0 0 55px color-mix(in srgb, var(--arcade-accent) 13%, transparent); }
 
+.arcade-growth-chart {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: .8;
+  pointer-events: none;
+}
+
+.arcade-growth-chart path {
+  fill: none;
+  stroke: var(--arcade-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  transition: none;
+}
+
+.arcade-growth-glow { stroke-width: 24; opacity: .18; filter: blur(7px); }
+.arcade-growth-line { stroke-width: 4; filter: drop-shadow(0 0 8px var(--arcade-accent)); }
+
 .arcade-multiplier {
   position: absolute;
   z-index: 4;
@@ -105,7 +128,6 @@
 .arcade-multiplier small { color: #b6c4df; font-size: 8px; font-weight: 900; letter-spacing: 1.3px; }
 .arcade-multiplier strong { color: #fff; font: 900 clamp(30px, 7vw, 52px)/1 'Space Grotesk', sans-serif; }
 .arcade-multiplier strong.busted { color: #ff8299; }
-.arcade-winner { color: #ffe28c; font-size: 9px; font-weight: 900; letter-spacing: 1px; }
 .arcade-scene-label { position: absolute; z-index: 2; top: 13px; left: 15px; color: #9cabc8; font-size: 8px; font-weight: 900; letter-spacing: 1.4px; }
 
 .arcade-stars {
@@ -137,10 +159,9 @@
   filter: drop-shadow(0 0 15px var(--arcade-accent));
 }
 
-.arcade-vehicle.rocket { z-index: 4; transform: rotate(-35deg); transition: left .08s linear, bottom .08s linear; }
+.arcade-vehicle.rocket { z-index: 4; transform: rotate(-35deg); will-change: left,bottom; }
 .arcade-vehicle.rocket i { position: absolute; top: 78%; left: 43%; width: 10px; height: 45px; border-radius: 50%; background: linear-gradient(#ffc778, #ff6c7f 55%, transparent); filter: blur(2px); transform: rotate(0deg); }
 .arcade-scene.is-running .arcade-vehicle.rocket i { animation: rocket-flame .22s ease-in-out infinite alternate; }
-.rocket-flight-path { position: absolute; bottom: 18%; left: 8%; width: 78%; height: 3px; border-radius: 50%; background: linear-gradient(90deg, transparent, #77dcff77 35%, #c1a8ff33); transform: rotate(-35deg); transform-origin: left center; box-shadow: 0 0 18px #76d8ff88; }
 .arcade-altimeter { position: absolute; right: 13px; bottom: 12px; display: flex; align-items: center; gap: 5px; color: #b7c8e1; font-size: 8px; font-weight: 800; letter-spacing: .7px; }
 
 .arcade-sun {
@@ -168,7 +189,7 @@
 .arcade-cloud::after { left: 40px; width: 27px; height: 27px; }
 .cloud-one { top: 28%; left: 12%; }
 .cloud-two { top: 62%; right: 12%; transform: scale(.75); }
-.arcade-vehicle.plane { transform: rotate(-8deg); transition: left .25s ease-out, bottom .25s ease-out; }
+.arcade-vehicle.plane { transform: rotate(-8deg); will-change: left,bottom; }
 
 .arcade-route {
   position: absolute;
@@ -225,7 +246,7 @@
   transform: translateY(-50%);
 }
 
-.race-car { transition: left .3s ease-out; }
+.race-car { transition: none; will-change: left; }
 .race-car small { color: #d2d9ec; font-size: 6px; font-weight: 900; }
 .race-car.rival-car { opacity: .7; }
 .arcade-race .arcade-multiplier { top: 50%; padding: 8px 13px; border: 1px solid #ffffff20; border-radius: 10px; background: #0c1024bd; }
@@ -355,6 +376,8 @@
 .arcade-primary { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 7px; padding: 0 18px; border-radius: 9px; background: linear-gradient(110deg, color-mix(in srgb, var(--arcade-accent) 75%, #4a49bf), #344f9e); box-shadow: 0 4px 18px color-mix(in srgb, var(--arcade-accent) 22%, transparent); color: #fff; font-size: 9px; font-weight: 1000; letter-spacing: .7px; }
 .arcade-primary.collect { background: linear-gradient(110deg, #1c9a70, #2472a5); }
 .arcade-primary:disabled { opacity: .6; }
+.arcade-auto { min-height: 34px; padding: 0 12px; border: 1px solid #3b496e; border-radius: 8px; background: #151f39; color: #b7c5e0; font-size: 8px; font-weight: 900; letter-spacing: .6px; }
+.arcade-auto.active { border-color: #e6ba63; background: #3a2e19; color: #ffe3a1; }
 .arcade-actions>span { color: #8290b0; font-size: 7px; }
 .arcade-disclaimer { flex: 0 0 auto; margin: -4px 0 0; color: #64708e; font-size: 7px; text-align: center; }
 
@@ -378,5 +401,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .arcade-stars,.arcade-vehicle { animation: none !important; }
+  .arcade-stars,.arcade-vehicle,.arcade-growth-chart path { animation: none !important; transition: none !important; }
 }

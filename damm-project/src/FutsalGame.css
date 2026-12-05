@@ -53,7 +53,7 @@
 .futsal-keeper.keeper-2 { left: 82%; }
 .futsal-keeper.keeper-dive { transform: translateX(-50%) rotate(-18deg) scale(1.15); }
 .futsal-arena.saved .futsal-keeper.keeper-dive { filter: drop-shadow(0 0 12px #ff8da4); }
-.futsal-ball { position: absolute; z-index: 5; bottom: -34px; left: 50%; font-size: 24px; transform: translateX(-50%); }
+.futsal-ball { position: absolute; z-index: 5; bottom: -34px; left: 50%; font-size: 24px; transform: translate3d(-50%,0,0); will-change: transform,opacity; }
 .futsal-ball.ball-0,.futsal-ball.ball-1,.futsal-ball.ball-2 { animation: futsal-kick .55s cubic-bezier(.15,.7,.25,1) both; }
 .futsal-ball.ball-0 { --ball-x: -115px; }
 .futsal-ball.ball-1 { --ball-x: 0px; }
@@ -90,12 +90,14 @@
 .futsal-start,.futsal-shoot-controls button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border: 1px solid #4d9d80; border-radius: 8px; background: linear-gradient(110deg,#177f5f,#2b806f); color: #effff7; font-size: 8px; font-weight: 900; letter-spacing: .6px; }
 .futsal-shoot-controls { display: flex; gap: 6px; }
 .futsal-shoot-controls button { min-width: 77px; background: #1c3440; }
+.futsal-auto { min-height: 34px; padding: 0 10px; border: 1px solid #3b496e; border-radius: 8px; background: #151f39; color: #b7c5e0; font-size: 8px; font-weight: 900; letter-spacing: .5px; }
+.futsal-auto.active { border-color: #e6ba63; background: #3a2e19; color: #ffe3a1; }
 .futsal-footnote { flex: 0 0 auto; color: #71809c; font-size: 7px; text-align: center; }
 
 @keyframes futsal-kick {
-  0% { bottom: -34px; left: 50%; transform: translateX(-50%) scale(.8) rotate(0); }
-  65% { bottom: 60%; left: calc(50% + var(--ball-x)); transform: translateX(-50%) scale(1.25) rotate(220deg); }
-  100% { bottom: 53%; left: calc(50% + var(--ball-x)); transform: translateX(-50%) scale(1) rotate(360deg); }
+  0% { transform: translate3d(-50%,0,0) scale(.8) rotate(0); }
+  65% { transform: translate3d(calc(-50% + var(--ball-x)),calc(-1 * clamp(90px,30vw,150px)),0) scale(1.25) rotate(220deg); }
+  100% { transform: translate3d(calc(-50% + var(--ball-x)),calc(-1 * clamp(80px,26vw,130px)),0) scale(1) rotate(360deg); }
 }
 @keyframes futsal-result {
   15% { opacity: 1; transform: translate(-50%,-50%) scale(1.2); }
@@ -110,12 +112,17 @@
   .futsal-wallet b { font-size: 8px; }
   .futsal-arena { min-height: 200px; flex-basis: 230px; padding: 8px; }
   .futsal-goal { width: 80vw; height: 42vw; min-height: 140px; }
-  .futsal-controls { gap: 5px; padding: 7px; }
+  .futsal-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 7px; }
+  .futsal-bet { grid-area: 1 / 1; }
+  .futsal-auto { grid-area: 1 / 2; justify-self: end; }
+  .futsal-start { grid-area: 2 / 1 / 3 / 3; }
+  .futsal-shoot-controls { grid-area: 2 / 1 / 3 / 3; justify-content: space-between; }
   .futsal-bet>div { gap: 4px; }
   .futsal-bet b { min-width: 70px; font-size: 8px; }
   .futsal-start { padding: 0 8px; font-size: 7px; }
   .futsal-shoot-controls { gap: 3px; }
   .futsal-shoot-controls button { min-width: 48px; padding: 0 4px; font-size: 6px; }
+  .futsal-auto { padding: 0 7px; font-size: 7px; }
   .futsal-shoot-controls svg { width: 12px; }
 }
 

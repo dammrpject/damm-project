@@ -25,11 +25,12 @@ const motifs=[
  'M50 10L63 37 91 40 70 59 76 88 50 72 24 88 30 59 9 40 37 37Z',
  'M18 45Q20 21 49 16Q70 12 82 32L90 43 75 49 64 43 51 46 41 59 24 66 12 58Z M50 45L61 45',
  'M10 28H90V72H10ZM15 36H85M20 64H80M25 42V60M50 42V60M75 42V60',
- 'M50 12A38 38 0 1 0 50 88A38 38 0 1 0 50 12ZM50 12V34M50 66V88M12 50H34M66 50H88M50 34L64 42V58L50 66L36 58V42Z'
+ 'M50 12A38 38 0 1 0 50 88A38 38 0 1 0 50 12ZM50 12V34M50 66V88M12 50H34M66 50H88M50 34L64 42V58L50 66L36 58V42Z',
+ 'M18 18H82V82H18ZM28 64L40 50 50 58 66 36M61 36H66V41'
 ]
-const accents=['#ed8ba9','#aa8ce9','#69b8ee','#ee92c7','#e9aa62','#a88be9','#65c9df','#d5a37b','#ec8ac8','#e9b36d','#d99c69','#e5a45e','#8eb7ff','#68ddcf','#e9a365','#65e5e2','#a8dc8e','#ff8a58','#9ddfff','#eec878','#ff78c8','#b79cff','#75d9ff','#8de8d1','#ff78c8','#68e6a8']
+const accents=['#ed8ba9','#aa8ce9','#69b8ee','#ee92c7','#e9aa62','#a88be9','#65c9df','#d5a37b','#ec8ac8','#e9b36d','#d99c69','#e5a45e','#8eb7ff','#68ddcf','#e9a365','#65e5e2','#a8dc8e','#ff8a58','#9ddfff','#eec878','#ff78c8','#b79cff','#75d9ff','#8de8d1','#ff78c8','#68e6a8','#65e6b2']
 export default function GameCover({gameId,title}:{gameId:number;title:string}){
- const n=Math.max(1,Math.min(26,gameId))-1, accent=accents[n]
+ const n=Math.max(1,Math.min(27,gameId))-1, accent=accents[n]
  return <svg className="game-cover-art" viewBox="0 0 100 100" role="img" aria-label={`${title} original cover artwork`}>
   <defs><radialGradient id={`cover-${n}`}><stop stopColor={accent} stopOpacity=".8"/><stop offset="1" stopColor="#11162f" stopOpacity="0"/></radialGradient><linearGradient id={`metal-cover-${n}`} x2="1" y2="1"><stop stopColor="#fff1c4"/><stop offset=".5" stopColor={accent}/><stop offset="1" stopColor="#49335f"/></linearGradient></defs>
   <circle cx="50" cy="50" r="47" fill={`url(#cover-${n})`}/><circle cx="50" cy="50" r="39" fill="none" stroke={accent} strokeOpacity=".6" strokeDasharray="2 5" strokeWidth="2"/>

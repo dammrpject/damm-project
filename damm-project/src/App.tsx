@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Activity, Bell, ChevronDown, CircleHelp, Crown, Gamepad2, Gift, History, Home, LogOut, Menu, Search, Settings, Shield, Sparkles, Star, Wallet, X, Zap, Plus, Minus, RotateCcw, Users, ChartNoAxesCombined, Megaphone, SlidersHorizontal, Play, ArrowUpRight, Trophy } from 'lucide-react'
 import UniversalGameEngine from './UniversalGameEngine'
 import ArcadeGame, { isArcadeGameId } from './ArcadeGame'
+import TradingGame, { isTradingGameId } from './TradingGame'
 import FutsalGame, { isFutsalGameId } from './FutsalGame'
 import CollectionGame from './CollectionGame'
 import { COLLECTION_GAMES, getCollectionGame, isCollectionGameId } from './collectionCatalog'
@@ -11,9 +12,9 @@ import { normalizeQaMultiplier, qaMultiplierOptions } from './arcadeMath.js'
 import { readRecentlyPlayedGames } from './gameHistoryStore.js'
 import GameCover from './GameCover'
 import './HomePlayHistory.css'
-import { canMakeDeposit, consumeDepositCredit, FREE_DAILY_CREDIT_LIMIT, FREE_DAILY_DEPOSITS, grantAdDepositCredit, normalizeDepositQuota } from './depositQuota.js'
+import { canMakeDeposit, consumeDepositCredit, FREE_DAILY_CREDIT_LIMIT, FREE_DAILY_DEPOSITS, grantAdDepositCredit, MAX_TOPUP_CREDIT, normalizeDepositQuota } from './depositQuota.js'
 import type { DepositQuota } from './depositQuota.js'
-import { createPlayerProfile, INITIAL_PLAYER_BALANCE, normalizePlayerProfiles, playerProfileKey, PLAYER_PROFILES_KEY, sortPlayerLeaderboard } from './playerProgression.js'
+import { createPlayerProfile, INITIAL_PLAYER_BALANCE, normalizePlayerProfiles, playerProfileKey, PLAYER_PROFILES_KEY, PLAYER_RANKS, sortPlayerLeaderboard, XP_PER_LEVEL } from './playerProgression.js'
 import type { PlayerProfile, PlayerProfiles } from './playerProgression.js'
 import { MAX_PLAYER_RTP } from './gameEconomy.js'
 import './GameRoom.css'
@@ -54,6 +55,7 @@ const seedGames: Game[] = [
  {id:24,name:'Skybound Flight',category:'Flight',style:'Original Arcade',emoji:'SF',color:'blue',description:'Terbang melewati checkpoint dan pilih kapan harus mendarat.',status:'Coming soon'},
  {id:25,name:'Neon Grand Prix',category:'Racing',style:'Original Arcade',emoji:'NG',color:'pink',description:'Pilih mobil, ikuti balapan, dan lihat siapa yang finis pertama.',status:'Coming soon'},
  {id:26,name:'Futsal Penalty Rush',category:'Futsal',style:'Original Arcade',emoji:'FP',color:'orange',description:'Arahkan lima tendangan penalti dan kumpulkan gol sebanyak mungkin.',status:'Coming soon'},
+ {id:67,name:'Candle Trading Rush',category:'Trading',style:'Original Arcade',emoji:'CT',color:'green',description:'Amankan pengali cashout sambil memantau candlestick simulasi.',status:'Coming soon'},
 ]
 const gameRngDefaults:Record<number,Partial<QASettings>>={
  1:{simulatedRtp:78,winChance:4,scatterChance:0.2},
@@ -82,6 +84,7 @@ const gameRngDefaults:Record<number,Partial<QASettings>>={
  24:{simulatedRtp:94,winChance:5,scatterChance:0},
  25:{simulatedRtp:92,winChance:5,scatterChance:0},
  26:{simulatedRtp:90,winChance:5,scatterChance:0},
+  67:{simulatedRtp:85,winChance:5,scatterChance:0},
  ...Object.fromEntries(COLLECTION_GAMES.map(game=>[game.id,{simulatedRtp:game.defaultRtp,winChance:5,scatterChance:0}])),
 }
 const collectionSeedGames:Game[]=COLLECTION_GAMES.map(game=>({id:game.id,name:game.title,category:game.category,style:game.group==='Slot'?'Original Slot':'Original Arcade',emoji:game.short,color:game.color,description:game.description,status:'Coming soon'}))
@@ -108,11 +111,11 @@ const loadGameQASettings=():GameQASettings=>{
   return settings
  },{})
 }
-const categories = ['Semua','Slot','Arcade','Futsal','Kartu','Lomba Lari','Mancing','Crypto Demo','Taruhan Bola','Togel Demo','PG Style','Pragmatic Style','Original','Crash','Flight','Racing','Mahjong','Zeus','Bonanza','Fishing','Fruits','Jackpot','Adventure','Fantasy','Animals','Candy','Oriental','Mythology']
+const categories = ['Semua','Slot','Arcade','Futsal','Trading','Kartu','Lomba Lari','Mancing','Crypto Demo','Taruhan Bola','Togel Demo','PG Style','Pragmatic Style','Original','Crash','Flight','Racing','Mahjong','Zeus','Bonanza','Fishing','Fruits','Jackpot','Adventure','Fantasy','Animals','Candy','Oriental','Mythology']
 const money = (n:number) => 'Rp ' + Math.max(0,n).toLocaleString('id-ID')
 const groups=['Slot','Arcade','Kartu','Lomba Lari','Mancing','Crypto Demo','Taruhan Bola','Togel Demo']
-const gameGroup = (game:Game) => game.id<=22?'Slot':game.id<=26?'Arcade':getCollectionGame(game.id)?.group??'Slot'
-const isArcadeGroupGame = (gameId:number) => isArcadeGameId(gameId)||isFutsalGameId(gameId)
+const gameGroup = (game:Game) => game.id<=22?'Slot':game.id<=26||isTradingGameId(game.id)?'Arcade':getCollectionGame(game.id)?.group??'Slot'
+const isArcadeGroupGame = (gameId:number) => isArcadeGameId(gameId)||isFutsalGameId(gameId)||isTradingGameId(gameId)
 const read = <T,>(key:string, fallback:T):T => { try { const v=localStorage.getItem(key); return v ? JSON.parse(v) as T : fallback } catch { return fallback } }
 const localDateKey=(date:Date)=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`
 const financialTransactionLabels=new Set(['deposit virtual','penarikan virtual','wd virtual','top up demo','top up demo dari permainan','top up saldo game','tarik saldo game'])
@@ -239,17 +242,17 @@ export default function App() {
    ...(kind==='welcome'?{welcome:true}:kind==='daily'?{daily:today}:{challenge:today}),
   }}))
  }
- const completeDeposit=(close:()=>void)=>{const today=localDateKey(new Date());const quota=normalizeDepositQuota(depositQuota,today);const amount=Math.min(topup,FREE_DAILY_CREDIT_LIMIT-quota.creditUsed);if(!canMakeDeposit(quota)||amount<=0)return;setDepositQuota(consumeDepositCredit(quota,amount));setWalletBalance(v=>v+amount);addTx('Top Up Saldo Game',amount,'in');setAdCountdown(null);close()}
+ const completeDeposit=(close:()=>void)=>{const today=localDateKey(new Date());const quota=normalizeDepositQuota(depositQuota,today);const amount=Math.min(topup,MAX_TOPUP_CREDIT,FREE_DAILY_CREDIT_LIMIT-quota.creditUsed);if(!canMakeDeposit(quota)||amount<=0)return;setDepositQuota(consumeDepositCredit(quota,amount));setWalletBalance(v=>v+amount);addTx('Top Up Saldo Game',amount,'in');setAdCountdown(null);close()}
  const doTopup=()=>completeDeposit(()=>setModal(null))
  const doGameTopup=()=>completeDeposit(()=>setGameTopupOpen(false))
  const doWithdraw=()=>{const amount=Math.floor(withdrawAmount);if(!Number.isFinite(amount)||amount<=0||amount>walletBalance)return;setWalletBalance(value=>Math.max(0,value-amount));addTx('Tarik Saldo Game',amount,'out');setModal(null)}
  const startDemoAd=()=>{if(adCountdown!==null||canDeposit)return;setAdCountdown(5)}
  const resetBalance=()=>{setWalletBalance(100000);setTestLog(p=>[`Reset saldo ${user?.username} → Rp100.000`,...p])}
- const nav=[['Beranda',Home],['Semua Game',Gamepad2],['Populer',Zap],['Favorit',Star],['Promosi',Gift],['Leaderboard',Trophy],['Riwayat',History],['Akun',Users]] as const
+ const nav=[['Beranda',Home],['Semua Game',Gamepad2],['Populer',Zap],['Favorit',Star],['Promosi',Gift],['Level',Crown],['Leaderboard',Trophy],['Riwayat',History],['Akun',Users]] as const
  const openGame=(g:Game)=>{setSelected(g);setView('Game')}
  const toggleFav=(id:number)=>setFavorites(p=>p.includes(id)?p.filter(x=>x!==id):[...p,id])
  const isAdmin=user?.role==='owner'
- if(view==='Game'&&selected) return <div className={`game-room game-room-${selected.id} ${selected.color} ${isArcadeGameId(selected.id)||isFutsalGameId(selected.id)||isCollectionGameId(selected.id)?'arcade-room':''}`}>
+ if(view==='Game'&&selected) return <div className={`game-room game-room-${selected.id} ${selected.color} ${isArcadeGameId(selected.id)||isFutsalGameId(selected.id)||isTradingGameId(selected.id)||isCollectionGameId(selected.id)?'arcade-room':''}`}>
   <header className="game-room-header">
    <button className="game-room-back" onClick={()=>{setSelected(null);setView('Semua Game')}}>← KEMBALI KE LOBI</button>
    <div className="game-room-title"><small>LOBI PERMAINAN</small><strong>{selected.name}</strong></div>
@@ -257,7 +260,7 @@ export default function App() {
   </header>
   <main className="game-room-main">
    {rankUpNotice&&<div className="rank-up-banner"><Trophy size={16}/><span>{rankUpNotice}</span><button type="button" onClick={()=>setRankUpNotice('')} aria-label="Tutup notifikasi pangkat"><X size={14}/></button></div>}
-   {isArcadeGameId(selected.id)?<ArcadeGame key={selected.id} gameId={selected.id} balance={walletBalance} setBalance={setWalletBalance} forceMode={forceMode} qa={gameQASettings[selected.id]??defaultGameQASettings[selected.id]} isAdmin={isAdmin} onSpinLog={message=>setTestLog(p=>[`${new Date().toLocaleTimeString('id-ID')} — ${message}`,...p].slice(0,50))}/>:isFutsalGameId(selected.id)?<FutsalGame key={selected.id} balance={walletBalance} setBalance={setWalletBalance} qa={gameQASettings[selected.id]??defaultGameQASettings[selected.id]} forceMode={forceMode} isAdmin={isAdmin} onGameLog={message=>setTestLog(p=>[`${new Date().toLocaleTimeString('id-ID')} — ${message}`,...p].slice(0,50))}/>:isCollectionGameId(selected.id)?<CollectionGame key={selected.id} gameId={selected.id} balance={walletBalance} setBalance={setWalletBalance} forceMode={forceMode} qa={gameQASettings[selected.id]??defaultGameQASettings[selected.id]} isAdmin={isAdmin} onGameLog={message=>setTestLog(p=>[`${new Date().toLocaleTimeString('id-ID')} — ${message}`,...p].slice(0,50))}/>:ENGINE_PROFILES[selected.id]?<UniversalGameEngine key={selected.id} gameId={selected.id} balance={walletBalance} setBalance={setWalletBalance} forceMode={forceMode} qa={gameQASettings[selected.id]??defaultGameQASettings[selected.id]} isAdmin={isAdmin} onSpinLog={message=>setTestLog(p=>[`${new Date().toLocaleTimeString('id-ID')} — ${message}`,...p].slice(0,50))}/>:<div className="game-room-unavailable">Permainan ini belum memiliki mesin.</div>}
+   {isArcadeGameId(selected.id)?<ArcadeGame key={selected.id} gameId={selected.id} balance={walletBalance} setBalance={setWalletBalance} forceMode={forceMode} qa={gameQASettings[selected.id]??defaultGameQASettings[selected.id]} isAdmin={isAdmin} onSpinLog={message=>setTestLog(p=>[`${new Date().toLocaleTimeString('id-ID')} — ${message}`,...p].slice(0,50))}/>:isTradingGameId(selected.id)?<TradingGame key={selected.id} balance={walletBalance} setBalance={setWalletBalance} forceMode={forceMode} qa={gameQASettings[selected.id]??defaultGameQASettings[selected.id]} isAdmin={isAdmin} onGameLog={message=>setTestLog(p=>[`${new Date().toLocaleTimeString('id-ID')} — ${message}`,...p].slice(0,50))}/>:isFutsalGameId(selected.id)?<FutsalGame key={selected.id} balance={walletBalance} setBalance={setWalletBalance} qa={gameQASettings[selected.id]??defaultGameQASettings[selected.id]} forceMode={forceMode} isAdmin={isAdmin} onGameLog={message=>setTestLog(p=>[`${new Date().toLocaleTimeString('id-ID')} — ${message}`,...p].slice(0,50))}/>:isCollectionGameId(selected.id)?<CollectionGame key={selected.id} gameId={selected.id} balance={walletBalance} setBalance={setWalletBalance} forceMode={forceMode} qa={gameQASettings[selected.id]??defaultGameQASettings[selected.id]} isAdmin={isAdmin} onGameLog={message=>setTestLog(p=>[`${new Date().toLocaleTimeString('id-ID')} — ${message}`,...p].slice(0,50))}/>:ENGINE_PROFILES[selected.id]?<UniversalGameEngine key={selected.id} gameId={selected.id} balance={walletBalance} setBalance={setWalletBalance} forceMode={forceMode} qa={gameQASettings[selected.id]??defaultGameQASettings[selected.id]} isAdmin={isAdmin} onSpinLog={message=>setTestLog(p=>[`${new Date().toLocaleTimeString('id-ID')} — ${message}`,...p].slice(0,50))}/>:<div className="game-room-unavailable">Permainan ini belum memiliki mesin.</div>}
   </main>
   <AnimatePresence>{gameTopupOpen&&<Modal title="Top Up Saldo Game" close={()=>{setGameTopupOpen(false);setAdCountdown(null)}}>
    <div className="modal-form"><DepositForm topup={topup} setTopup={setTopup} balance={walletBalance} quota={depositQuota} adCountdown={adCountdown} startDemoAd={startDemoAd} onSubmit={doGameTopup} canDeposit={canDeposit}/></div>
@@ -299,6 +302,7 @@ export default function App() {
      {kind:'daily' as const,icon:'🔥',title:'Hadiah Harian',description:'Satu klaim setiap hari.',reward:1_000,claimed:activePromoClaims.daily===today,ready:true},
      {kind:'challenge' as const,icon:'🏆',title:'Tantangan 10 Permainan',description:`Mainkan 10 ronde berbayar hari ini · progres ${Math.min(10,dailyRounds)}/10.`,reward:500,claimed:activePromoClaims.challenge===today,ready:canClaimChallenge},
     ].map(offer=><div className="promo-card" key={offer.kind}><span>{offer.icon}</span><h3>{offer.title}</h3><p>{offer.description}</p><button className="secondary-btn" disabled={isAdmin||offer.claimed||!offer.ready} onClick={()=>claimPromo(offer.kind)}>{offer.claimed?'Sudah diklaim':!offer.ready?'Belum tersedia':`Klaim Rp${offer.reward.toLocaleString('id-ID')}`}</button></div>)}</div></section>}
+    {view==='Level'&&<LevelView profile={activePlayerProfile}/>}
     {view==='Leaderboard'&&<LeaderboardView profiles={playerProfiles} currentUsername={activePlayerName}/>}
     {view==='Riwayat'&&<section className="page-section"><div className="page-heading"><div><div className="eyebrow">ACCOUNT ACTIVITY</div><h1>Aktivitas Saldo Game</h1><p>Riwayat taruhan tersimpan di masing-masing game.</p></div></div><div className="table-card"><div className="table-head"><b>Top up dan perubahan saldo terbaru</b><span>{tx.length} catatan</span></div>{tx.length?tx.map(t=><div className="tx-row" key={t.id}><div className={`tx-icon ${t.kind}`}>{t.kind==='in'?<Plus size={16}/>:<Minus size={16}/>}</div><div className="tx-text"><b>{t.label}</b><small>{t.time}</small></div><strong className={t.kind==='in'?'green':'red'}>{t.kind==='in'?'+':'−'}{money(t.amount)}</strong></div>):<div className="empty"><History size={28}/><b>Belum ada aktivitas</b><span>Top up dan perubahan saldo game akan muncul di sini.</span></div>}</div></section>}
     {view==='Akun'&&<section className="page-section"><div className="page-heading"><div><div className="eyebrow">PLAYER PROFILE</div><h1>Akun</h1><p>Profil dan pengaturan akun game.</p></div></div><div className="account-card"><div className="avatar big">{user?.username?.slice(0,1).toUpperCase()||'G'}</div><div><h2>{user?.username||'Guest'}</h2><p>{user?(isAdmin?'OWNER / TEST MODE':'PLAYER GAME'):'Belum login'}</p>{!isAdmin&&activePlayerProfile&&<div className="player-rank-summary"><b>{activePlayerProfile.rank}</b><span>LEVEL {activePlayerProfile.level} · {activePlayerProfile.xp%100}/100 XP · {activePlayerProfile.roundsPlayed} ronde berbayar</span></div>}</div><div className="account-balance"><small>SALDO GAME</small><b>{money(walletBalance)}</b></div></div><div className="account-actions"><button className="secondary-btn" onClick={()=>setModal('topup')}><Wallet size={16}/> Top Up Saldo</button><button className="secondary-btn" onClick={()=>{setWithdrawAmount(Math.min(10000,walletBalance));setModal('withdraw')}}><Minus size={16}/> Tarik Saldo</button><button className="secondary-btn" onClick={resetBalance}><RotateCcw size={16}/> Reset saldo</button>{user?<button className="danger-btn" onClick={logout}><LogOut size={16}/> Keluar</button>:<button className="primary-btn" onClick={()=>setModal('login')}>Masuk / Registrasi</button>}</div></section>}
@@ -338,13 +342,34 @@ function LeaderboardView({profiles,currentUsername}:{profiles:PlayerProfiles,cur
   </div>
  </section>
 }
+function LevelView({profile}:{profile:PlayerProfile|undefined}) {
+ const level=profile?.level??1
+ const xp=profile?.xp??0
+ const nextRank=PLAYER_RANKS.find(rank=>rank.level>level)
+ const xpToNextRank=nextRank?Math.max(0,(nextRank.level-1)*XP_PER_LEVEL-xp):0
+ return <section className="page-section">
+  <div className="page-heading"><div><div className="eyebrow">LEVEL & HADIAH</div><h1>Progres Pemain</h1><p>Setiap ronde berbayar memberi 10 XP; level bertambah setiap 100 XP.</p></div></div>
+  <div className="level-summary-card"><div><small>LEVEL SAAT INI</small><strong>{level}</strong><b>{profile?.rank??'Pemula'}</b></div><div className="level-progress-copy"><span>{xp} XP total · {xp%XP_PER_LEVEL}/{XP_PER_LEVEL} XP ke level berikutnya</span><div className="level-progress-track" role="progressbar" aria-valuenow={xp%XP_PER_LEVEL} aria-valuemin={0} aria-valuemax={XP_PER_LEVEL}><i style={{width:`${xp%XP_PER_LEVEL}%`}}/></div><small>{nextRank?`${xpToNextRank} XP lagi menuju ${nextRank.title} (Level ${nextRank.level}).`:'Pangkat tertinggi tercapai; XP dan level tetap bertambah.'}</small></div></div>
+  <div className="level-rank-grid">{PLAYER_RANKS.map((rank,index)=>{
+   const unlocked=level>=rank.level
+   const next=nextRank?.id===rank.id
+   return    <article className={`level-rank-card ${unlocked?'unlocked':''} ${next?'next':''}`} key={rank.id}>
+    <span className="level-rank-number">LEVEL {rank.level}</span><h2>{rank.title}</h2>
+    <strong>{rank.reward?`Bonus Rp${rank.reward.toLocaleString('id-ID')}`:'Tanpa bonus saldo'}</strong>
+    <p>{rank.reward?'Hadiah promosi satu kali saat pangkat dicapai.':'Pangkat awal untuk semua pemain.'}</p>
+    <small>{unlocked?'Sudah dicapai':next?`${xpToNextRank} XP menuju pangkat ini`:`Terbuka di Level ${rank.level}`}</small>
+   </article>
+  })}</div>
+  <p className="level-benefit-note">Semua level memberi progres XP, tetapi bonus saldo hanya diberikan satu kali pada level pangkat yang tercantum. Ronde gratis tidak memberi XP. Data progres tersimpan lokal di browser ini.</p>
+ </section>
+}
 function DepositForm({topup,setTopup,balance,quota,adCountdown,startDemoAd,onSubmit,canDeposit}:{topup:number,setTopup:(value:number)=>void,balance:number,quota:DepositQuota,adCountdown:number|null,startDemoAd:()=>void,onSubmit:()=>void,canDeposit:boolean}) {
  const remaining=Math.max(0,FREE_DAILY_DEPOSITS-quota.freeUsed)
  const creditRemaining=Math.max(0,FREE_DAILY_CREDIT_LIMIT-quota.creditUsed)
- const acceptedTopup=Math.min(topup,creditRemaining)
+ const acceptedTopup=Math.min(topup,MAX_TOPUP_CREDIT,creditRemaining)
  return <>
-  <p>Top up menambahkan kredit game lokal saja. Batas gratis harian {money(FREE_DAILY_CREDIT_LIMIT)}; kredit tidak dapat dibeli dengan uang atau dicairkan.</p>
-  <div className="deposit-quota"><b>Top up gratis hari ini: {quota.freeUsed}/{FREE_DAILY_DEPOSITS}</b><span>Sisa batas harian: {money(creditRemaining)} · reset pukul 00.00 waktu lokal.</span>{quota.adCredits>0&&<strong>{quota.adCredits} kredit top up dari iklan demo tersedia</strong>}</div>
+  <p>Top up menambahkan kredit lokal saja. Maksimal {FREE_DAILY_DEPOSITS} kali gratis per hari, sampai {money(MAX_TOPUP_CREDIT)} per transaksi; jatah reset pukul 00.00 waktu lokal.</p>
+  <div className="deposit-quota"><b>Top up gratis hari ini: {quota.freeUsed}/{FREE_DAILY_DEPOSITS}</b><span>Sisa kredit harian: {money(creditRemaining)} · reset pukul 00.00 waktu lokal.</span>{quota.adCredits>0&&<strong>{quota.adCredits} kredit top up dari iklan demo tersedia</strong>}</div>
   <div className="amount-grid">{[5000,10000,25000,50000].map(value=><button type="button" key={value} disabled={value>creditRemaining} className={topup===value?'amount active':'amount'} onClick={()=>setTopup(value)}>{money(value)}</button>)}</div>
   <div className="confirm-line"><span>Top up sekarang · saldo setelahnya</span><b>{money(acceptedTopup)} · {money(balance+acceptedTopup)}</b></div>
   {creditRemaining===0&&<div className="rewarded-ad-gate"><b>Batas top up harian tercapai</b><span>Top up gratis akan tersedia kembali pukul 00.00 waktu lokal.</span></div>}

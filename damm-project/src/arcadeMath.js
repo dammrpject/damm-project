@@ -8,6 +8,11 @@ export function isCashoutAvailable(multiplier) {
   return multiplier > 1.05
 }
 
+export function risingMultiplier(elapsedSeconds) {
+  const elapsed = Math.max(0, Number(elapsedSeconds) || 0)
+  return Number((Math.floor(Math.exp(elapsed * 0.32) * 10) / 10).toFixed(1))
+}
+
 export function qaMultiplierOptions(isArcadeGame) {
   return isArcadeGame ? [1, 2, 3, 4, 1000] : [1, 2, 3, 4]
 }

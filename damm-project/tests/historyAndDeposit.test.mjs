@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { canMakeDeposit, consumeDepositCredit, FREE_DAILY_CREDIT_LIMIT, FREE_DAILY_DEPOSITS, grantAdDepositCredit, normalizeDepositQuota } from '../src/depositQuota.js'
+import { canMakeDeposit, consumeDepositCredit, FREE_DAILY_CREDIT_LIMIT, FREE_DAILY_DEPOSITS, grantAdDepositCredit, MAX_TOPUP_CREDIT, normalizeDepositQuota } from '../src/depositQuota.js'
 import { gameHistoryKey, gameResultCountsKey, incrementGameResultCounts, normalizeGameHistory, normalizeGameResultCounts, prependGameHistory, readRecentGameHistory, readRecentlyPlayedGames, shouldForceLossForGame, summarizeGameResults } from '../src/gameHistoryStore.js'
 import { clampGameBet, MAX_GAME_BET, maxArcadeSlotBet } from '../src/betLimits.js'
 
@@ -14,12 +14,17 @@ test('daily deposit quota resets at the date boundary and grants exactly five fr
   assert.deepEqual(normalizeDepositQuota(quota, '2026-12-05'), { date: '2026-12-05', freeUsed: 0, adCredits: 0, creditUsed: 0 })
 })
 
-test('daily top-ups cannot exceed the fixed local game-credit budget', () => {
+test('daily quota allows five maximum deposits and resets at midnight', () => {
   let quota = normalizeDepositQuota(null, '2026-12-04')
-  assert.equal(FREE_DAILY_CREDIT_LIMIT, 50_000)
+  assert.equal(MAX_TOPUP_CREDIT, 50_000)
+  assert.equal(FREE_DAILY_CREDIT_LIMIT, 250_000)
   quota = consumeDepositCredit(quota, 50_000)
+  assert.equal(canMakeDeposit(quota), true)
+  for (let count = 1; count < FREE_DAILY_DEPOSITS; count++) quota = consumeDepositCredit(quota, 50_000)
   assert.equal(quota.creditUsed, FREE_DAILY_CREDIT_LIMIT)
+  assert.equal(quota.freeUsed, FREE_DAILY_DEPOSITS)
   assert.equal(canMakeDeposit(quota), false)
+  assert.equal(normalizeDepositQuota(quota, '2026-12-05').freeUsed, 0)
   assert.throws(() => consumeDepositCredit(quota, 1_000), /Daily game-credit top-up limit/)
 })
 
@@ -66,7 +71,7 @@ test('game result counts are cumulative, normalized, and force losses only for n
   assert.equal(shouldForceLossForGame(1, { wins: 1, losses: 2 }), true)
   assert.equal(shouldForceLossForGame(1, { wins: 1, losses: 3 }), false)
   assert.equal(shouldForceLossForGame(1, { wins: 3, losses: 9 }), false)
-  for (const gameId of [23, 24, 25, 26]) {
+  for (const gameId of [23, 24, 25, 26, 67]) {
     assert.equal(shouldForceLossForGame(gameId, { wins: 3, losses: 0 }), false)
   }
 })
@@ -138,7 +143,7 @@ test('owner gets a session-only Rp1 billion balance at login, separate from play
 })
 
 test('all game engines store their own round histories and transactions are deposit or withdrawal only', async () => {
-  const paths = ['App.tsx', 'ArcadeGame.tsx', 'FutsalGame.tsx', 'CollectionGame.tsx', 'UniversalGameEngine.tsx']
+  const paths = ['App.tsx', 'ArcadeGame.tsx', 'FutsalGame.tsx', 'CollectionGame.tsx', 'UniversalGameEngine.tsx', 'TradingGame.tsx']
   const sources = await Promise.all(paths.map(file => readFile(new URL(`../src/${file}`, import.meta.url), 'utf8')))
   for (const [index, source] of sources.entries()) {
     if (index > 0) assert.match(source, /useGameHistory\(/, `${paths[index]} should own its game history`)
@@ -158,7 +163,7 @@ test('all game engines store their own round histories and transactions are depo
   assert.match(historyView, /aria-expanded=\{open\}/)
   assert.match(historyView, /setOpen\(current=>!current\)/)
   assert.match(historyCss, /\.game-history-toggle \{[^}]*border-radius:50%/)
-  for (const file of ['UniversalGameEngine.tsx', 'CollectionGame.tsx', 'FutsalGame.tsx']) {
+  for (const file of ['UniversalGameEngine.tsx', 'CollectionGame.tsx', 'FutsalGame.tsx', 'TradingGame.tsx']) {
     const source = await readFile(new URL(`../src/${file}`, import.meta.url), 'utf8')
     assert.match(source, /MAX_GAME_BET/)
   }

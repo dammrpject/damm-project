@@ -41,6 +41,7 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
   const [score, setScore] = useState(0)
   const [lastWin, setLastWin] = useState(0)
   const [message, setMessage] = useState('Mulai pertandingan, lalu arahkan lima tendangan penalti.')
+  const [autoSpin, setAutoSpin] = useState(false)
   const shotsRef = useRef<Shot[]>([])
   const phaseRef = useRef<Phase>('ready')
 
@@ -52,6 +53,7 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
     if (phaseRef.current === 'playing') return
     if (balance < bet) {
       setMessage('Saldo game tidak cukup untuk memulai pertandingan.')
+      setAutoSpin(false)
       return
     }
     shotsRef.current = []
@@ -102,6 +104,18 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
   const adjustBet = (amount: number) => setBet(current => Math.max(500, Math.min(MAX_GAME_BET, current + amount)))
   const lastShot = shots[shots.length - 1]
 
+  useEffect(() => {
+    if (phase !== 'playing' || !autoSpin) return
+    const timer = window.setTimeout(() => shoot(Math.floor(Math.random() * DIRECTIONS.length)), 620)
+    return () => window.clearTimeout(timer)
+  }, [phase, shots, autoSpin])
+
+  useEffect(() => {
+    if (phase !== 'complete' || !autoSpin) return
+    const timer = window.setTimeout(() => begin(), 850)
+    return () => window.clearTimeout(timer)
+  }, [phase, autoSpin, balance, bet])
+
   return <section className="futsal-engine" style={{ '--futsal-accent': '#8fe6c6' } as CSSProperties}>
     <header className="futsal-heading">
       <div><span className="futsal-eyebrow">ARCADE · OLAHRAGA · KREDIT GAME</span><h2>FUTSAL PENALTY RUSH</h2><p>Lima tendangan. Pilih sudut dan coba cetak gol melewati kiper.</p></div>
@@ -136,6 +150,7 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
       {phase === 'playing'
         ? <div className="futsal-shoot-controls">{DIRECTIONS.map((direction,index)=><button type="button" key={direction} onClick={()=>shoot(index)}><Goal size={15}/>{direction}</button>)}</div>
         : <button className="futsal-start" type="button" onClick={begin}>{phase === 'complete' ? <><RotateCcw size={15}/> MAIN LAGI</> : 'MULAI PERTANDINGAN'}</button>}
+      <button className={`futsal-auto ${autoSpin?'active':''}`} type="button" onClick={()=>{const next=!autoSpin;setAutoSpin(next);if(next&&phase==='ready')begin()}}>{autoSpin?'HENTIKAN AUTO':'AUTO SPIN'}</button>
     </div>
     <div className="futsal-footnote">{isAdmin ? `Pengali admin x${activeQaMultiplier} · ` : ''}RTP pemain {activeRtp}% · Hadiah maks x5 taruhan · Taruhan maks {money(MAX_GAME_BET)} · Demo lokal.</div>
     <GameHistory title="FUTSAL" entries={history} storageError={storageError} resultCounts={resultCounts}/>
