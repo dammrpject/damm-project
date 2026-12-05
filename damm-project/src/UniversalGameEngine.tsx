@@ -9,6 +9,7 @@ import { useGameAudio } from './useGameAudio'
 import { useGameHistory } from './useGameHistory'
 import { shouldForceLossForGame } from './gameHistoryStore.js'
 import { MAX_GAME_BET } from './betLimits.js'
+import { capPayoutToBet, MAX_PLAYER_PAYOUT_MULTIPLIER, MAX_SCATTER_BONUS_MULTIPLIER, playerRtp } from './gameEconomy.js'
 import { evaluateWaysBoards, symbolValueFactor, randomizePayout, pickRandom, randomUnit, randomIndex, resolveTumbleBoard, winningPatternCells, preserveScatterPositions, scatterFreeSpinAward, shouldContinueAutoSpin, limitScatterCount, paytableFactor, calculateTumbleWin, cascadeMultiplierForStep, scatterWinTierForTotal, accumulateScatterWin, shouldPayCandidateWin, makeLosingBoard, estimateSymbolPayout, displayRtpPercent, MAX_NORMAL_MULTIPLIER, MAX_SCATTER_MULTIPLIER } from './engineMath.js'
 
 type QA={multiplier:number;scatterTarget:number;bonusFrequency:number;simulatedRtp:number;winChance:number;scatterChance:number}
@@ -61,6 +62,8 @@ export default function UniversalGameEngine({gameId,balance,setBalance,forceMode
  useEffect(()=>{finishingRef.current=false;spinRef.current=false;setGrid(Array.from({length:p.rows*p.cols},randomReelSymbol));setMessage('Pilih taruhan lalu tekan PUTAR.');setLastWin(0);setFree(0);setScatterMusic(false);freeRef.current=0;isFreeSpinRef.current=false;scatterBonusActiveRef.current=false;setCascade(0);setCascadeMultiplier(1);setAuto(false);setBetFocus(false);setRounds(0);setTotalBet(0);setTotalWon(0);setBet(1000);setWinningCells([]);setActiveWinSymbol('');setScatterCells([]);setDropping(false);setDropOffsets({});setBonusOpen(false);setBonusSpins(0);setBonusRetrigger(false);setScatterLoading(false);setBonusResultStage(null);setScatterTotalWin(0);scatterTotalWinRef.current=0;setSelectedSymbol('');setFeatureText(language.feature);setFeatureBoost(1);return()=>{if(timerRef.current)window.clearTimeout(timerRef.current)}},[gameId])
  useEffect(()=>{autoRef.current=auto},[auto]);useEffect(()=>{balanceRef.current=balance},[balance]);useEffect(()=>()=>{if(timerRef.current)window.clearTimeout(timerRef.current)},[])
  const rtp=displayRtpPercent(totalWon,totalBet)
+ const payoutRtp=isAdmin?qa.simulatedRtp:playerRtp(qa.simulatedRtp)
+ const payoutChance=isAdmin?qa.winChance:Math.min(qa.winChance,4)
  const paytable=useMemo(()=>p.paytable,[p])
  const payableSymbols=p.symbols.filter(symbol=>symbol!==p.wild&&symbol!==p.scatter)
  const symbolValue=(symbol:string)=>symbolValueFactor(symbol)
@@ -74,6 +77,8 @@ export default function UniversalGameEngine({gameId,balance,setBalance,forceMode
    if(finishingRef.current)return
    finishingRef.current=true
    const spinBet=isFreeSpinRef.current?0:bet
+   const scatterBonusStart=isFreeSpinRef.current?scatterTotalWinRef.current:0
+   const payoutCap=isAdmin?Number.MAX_SAFE_INTEGER:Math.max(0,bet*(isFreeSpinRef.current?MAX_SCATTER_BONUS_MULTIPLIER:MAX_PLAYER_PAYOUT_MULTIPLIER)-scatterBonusStart)
    const count=p.rows*p.cols,columnDelay=turbo?40:180,dropWait=(turbo?350:1100)+(p.cols-1)*columnDelay,cascadeDropWait=(turbo?350:1100)+(p.cols-1)*columnDelay;let next=Array.from({length:count},randomReelSymbol);const forcedWin=!isAdmin&&forceMode==='Force Win (QA)',qaForcedLose=!isAdmin&&forceMode==='Force Lose (QA)',balanceForcedLoss=!isAdmin&&forceMode==='Normal'&&shouldForceLossForGame(gameId,resultCounts),forcedLose=qaForcedLose||balanceForcedLoss,regularSymbols=p.symbols.filter(s=>s!==p.scatter&&s!==p.wild)
    if(forcedWin){const chosen=p.symbols.find(s=>s!==p.scatter&&s!==p.wild)||p.symbols[0];next=next.map((symbol,index)=>index%p.cols<3?chosen:symbol===p.scatter?random(regularSymbols):symbol);const scatterSlots=Math.min(qa.scatterTarget,Math.floor(count/3));for(let i=0;i<scatterSlots;i++){const row=i%p.rows,col=p.cols-1-Math.floor(i/p.rows);next[row*p.cols+col]=p.scatter}}
    if(!forcedWin&&!forcedLose){next=limitScatterCount(next,p.scatter,4,regularSymbols);if(randomUnit()*100<qa.bonusFrequency){const target=Math.min(Math.max(next.filter(symbol=>symbol===p.scatter).length,qa.scatterTarget),Math.floor(count/3));next=next.map(symbol=>symbol===p.scatter?random(regularSymbols):symbol);for(let i=0;i<target;i++)next[count-1-i]=p.scatter}}
@@ -102,7 +107,7 @@ export default function UniversalGameEngine({gameId,balance,setBalance,forceMode
      let board=[...next],roundWin=0,steps=0
      if(!isAdmin&&!forcedWin&&evaluateWays(board).length){
        payoutChanceResolved=true
-       if(!shouldPayCandidateWin(1,qa.winChance)){board=preserveScatterPositions(makeLosingBoard(p.symbols,p.rows,p.cols,p.wild,p.scatter,'tumble'),board,p.scatter);next=board}
+       if(!shouldPayCandidateWin(1,payoutChance)){board=preserveScatterPositions(makeLosingBoard(p.symbols,p.rows,p.cols,p.wild,p.scatter,'tumble'),board,p.scatter);next=board}
      }
      while(true){
        const found=evaluateWays(board)
@@ -111,12 +116,12 @@ export default function UniversalGameEngine({gameId,balance,setBalance,forceMode
        if(!matchedCells.length)break
        matches=matchedCells.length;winningSymbol=hit.symbol;chain=steps+1;finalWinningCells=matchedCells
        const profileFactor=paytableFactor(paytable,hit.columns)||hit.factor
-       const stepWin=calculateTumbleWin({bet,paytableFactor:profileFactor,symbolValue:symbolValueFactor(hit.symbol),ways:hit.ways,cascadeNumber:steps+1,payoutMultiplier:qa.multiplier*special*(qa.simulatedRtp/100),maxMultiplier:payoutMultiplierCap})
-       roundWin+=stepWin
-       const runningWin=randomizePayout(roundWin,payoutRng)
-       if(isFreeSpinRef.current)setScatterTotalWin(accumulateScatterWin(scatterTotalWinRef.current,runningWin))
+       const stepWin=calculateTumbleWin({bet,paytableFactor:profileFactor,symbolValue:symbolValueFactor(hit.symbol),ways:hit.ways,cascadeNumber:steps+1,payoutMultiplier:qa.multiplier*special*(payoutRtp/100),maxMultiplier:payoutMultiplierCap})
+       roundWin=capPayoutToBet(roundWin+stepWin,bet,payoutCap/bet)
+       const runningWin=capPayoutToBet(randomizePayout(roundWin,payoutRng),bet,payoutCap/bet)
+       if(isFreeSpinRef.current)setScatterTotalWin(accumulateScatterWin(scatterBonusStart,runningWin))
        setLastWin(runningWin)
-       const displayedRoundWin=isFreeSpinRef.current?accumulateScatterWin(scatterTotalWinRef.current,runningWin):runningWin
+       const displayedRoundWin=isFreeSpinRef.current?accumulateScatterWin(scatterBonusStart,runningWin):runningWin
        setGrid([...board]);setWinningCells(matchedCells);setActiveWinSymbol(hit.symbol);setCascade(steps+1);setCascadeMultiplier(cascadeMultiplierForStep(steps+1,payoutMultiplierCap));setMessage(`${p.title} · ${symbolTitle(hit.symbol)} MENANG · RANTAI PECAHAN x${steps+1} · TOTAL ${money(displayedRoundWin)}`);playSound('cascade')
        await wait(turbo?280:430)
        const resolved=resolveTumbleBoard(board,matchedCells,p.rows,p.cols,col=>p.symbols.filter(symbol=>symbol!==p.scatter&&(symbol!==p.wild||(col>=1&&col<=4))))
@@ -127,16 +132,16 @@ export default function UniversalGameEngine({gameId,balance,setBalance,forceMode
      }
      win=roundWin;next=board;finalWinningCells=[]
    }
-   if(forcedWin&&win===0){matches=5;chain=1;winningSymbol=p.symbols.find(s=>s!==p.scatter&&s!==p.wild)||p.symbols[0];finalWinningCells=Array.from({length:Math.min(5,count)},(_,i)=>i);win=calculateTumbleWin({bet,paytableFactor:paytable[paytable.length-1].factor,symbolValue:symbolValue(winningSymbol),ways:1,cascadeNumber:1,payoutMultiplier:qa.multiplier*special*(qa.simulatedRtp/100),maxMultiplier:payoutMultiplierCap})}
-   if(!isAdmin&&!forcedWin&&!forcedLose&&!payoutChanceResolved&&win>0&&!shouldPayCandidateWin(win,qa.winChance)){
+   if(forcedWin&&win===0){matches=5;chain=1;winningSymbol=p.symbols.find(s=>s!==p.scatter&&s!==p.wild)||p.symbols[0];finalWinningCells=Array.from({length:Math.min(5,count)},(_,i)=>i);win=calculateTumbleWin({bet,paytableFactor:paytable[paytable.length-1].factor,symbolValue:symbolValue(winningSymbol),ways:1,cascadeNumber:1,payoutMultiplier:qa.multiplier*special*(payoutRtp/100),maxMultiplier:payoutMultiplierCap})}
+   if(!isAdmin&&!forcedWin&&!forcedLose&&!payoutChanceResolved&&win>0&&!shouldPayCandidateWin(win,payoutChance)){
      next=preserveScatterPositions(makeLosingBoard(p.symbols,p.rows,p.cols,p.wild,p.scatter,'tumble'),next,p.scatter)
      win=0;matches=0;chain=0;winningSymbol='';finalWinningCells=[]
    }
-   win=randomizePayout(win,payoutRng)
+   win=capPayoutToBet(randomizePayout(win,payoutRng),bet,payoutCap/bet)
    const freeAward=scatterFreeSpinAward(scatterCount,scatterBonusActiveRef.current)
    const isScatterRetrigger=freeAward>0&&scatterBonusActiveRef.current
    const animateFinalBoard=chain===0
-   if(isFreeSpinRef.current){scatterTotalWinRef.current=accumulateScatterWin(scatterTotalWinRef.current,win);setScatterTotalWin(scatterTotalWinRef.current)}
+   if(isFreeSpinRef.current){scatterTotalWinRef.current=accumulateScatterWin(scatterBonusStart,win);setScatterTotalWin(scatterTotalWinRef.current)}
    recordGame({bet:spinBet,payout:win,summary:`${isFreeSpinRef.current?'Putaran gratis · ':''}${balanceForcedLoss?'Kalah penyeimbang':win?`${chain} runtuhan`:'Tanpa kemenangan'}${scatterCount?` · ${scatterCount} Scatter`:''}`,outcome:win>0?'win':'loss'})
    if(freeAward){setScatterMusic(true);setBonusRetrigger(isScatterRetrigger);setBonusOpen(true);autoRef.current=true;setAuto(true);freeRef.current+=freeAward;setFree(freeRef.current);setBonusSpins(freeAward);if(!isScatterRetrigger){scatterBonusActiveRef.current=true;scatterTotalWinRef.current=0;setScatterTotalWin(0);setBonusResultStage(null)}}
    setGrid(next);setDropOffsets(animateFinalBoard?Object.fromEntries(Array.from({length:count},(_,index)=>[index,'-110%'])):{});setDropping(animateFinalBoard);setScatterCells(next.flatMap((symbol,index)=>symbol===p.scatter?[index]:[]));setWinningCells(finalWinningCells);setLastWin(win);setRounds(v=>v+1);setCascade(chain);setTotalWon(v=>v+win);if(win){balanceRef.current+=win;setBalance(v=>v+win)}
@@ -147,11 +152,11 @@ export default function UniversalGameEngine({gameId,balance,setBalance,forceMode
    const scatterBonusComplete=scatterBonusActiveRef.current&&freeRef.current===0&&!freeAward
    if(shouldContinueAutoSpin(autoRef.current,isFreeSpinRef.current,freeRef.current)){timerRef.current=window.setTimeout(()=>{if(freeAward)setScatterLoading(false);startSpin(true)},freeAward?SCATTER_LOADING_MS:turbo?120:900)}else{autoRef.current=false;setAuto(false);if(scatterBonusComplete){scatterBonusActiveRef.current=false;setScatterMusic(false);setBonusResultStage('loading');timerRef.current=window.setTimeout(()=>setBonusResultStage('show'),SCATTER_LOADING_MS)}}
  }
- const startSpin=(fromAuto=false)=>{if(spinRef.current||bonusResultStage==='loading')return;const freeSpin=freeRef.current>0;isFreeSpinRef.current=freeSpin;if(!freeSpin&&balanceRef.current<bet){setMessage('Saldo virtual tidak cukup.');setAuto(false);autoRef.current=false;return}setBonusResultStage(null);if(!freeSpin){balanceRef.current=Math.max(0,balanceRef.current-bet);setBalance(v=>Math.max(0,v-bet));setTotalBet(v=>v+bet)}else{freeRef.current=Math.max(0,freeRef.current-1);setFree(freeRef.current)}spinRef.current=true;setWinningCells([]);setActiveWinSymbol('');setCascadeMultiplier(1);setScatterCells([]);setDropping(false);setDropOffsets({});setSpinning(true);setMessage('SIMBOL SEDANG BERPUTAR…');playSound('spin');timerRef.current=window.setTimeout(finishSpin,turbo?180:fromAuto?850:1250)}
+ const startSpin=(fromAuto=false)=>{if(spinRef.current||bonusResultStage==='loading')return;const freeSpin=freeRef.current>0;isFreeSpinRef.current=freeSpin;if(!freeSpin&&balanceRef.current<bet){setMessage('Saldo game tidak cukup.');setAuto(false);autoRef.current=false;return}setBonusResultStage(null);if(!freeSpin){balanceRef.current=Math.max(0,balanceRef.current-bet);setBalance(v=>Math.max(0,v-bet));setTotalBet(v=>v+bet)}else{freeRef.current=Math.max(0,freeRef.current-1);setFree(freeRef.current)}spinRef.current=true;setWinningCells([]);setActiveWinSymbol('');setCascadeMultiplier(1);setScatterCells([]);setDropping(false);setDropOffsets({});setSpinning(true);setMessage('SIMBOL SEDANG BERPUTAR…');playSound('spin');timerRef.current=window.setTimeout(finishSpin,turbo?180:fromAuto?850:1250)}
  const stopAuto=()=>{setAuto(false);autoRef.current=false;setScatterLoading(false);if(timerRef.current)window.clearTimeout(timerRef.current);if(spinRef.current)timerRef.current=window.setTimeout(finishSpin,120)}
  const toggleAuto=()=>{if(auto){stopAuto();return}setAuto(true);autoRef.current=true;if(!spinning)startSpin(true)}
  return <section className="universal-engine" style={{'--engine-accent':p.accent} as CSSProperties & {'--engine-accent':string}}>
-  <div className="ue-top"><span><i/> MESIN {mechanicTitle} · KREDIT VIRTUAL</span><span>PUTARAN {rounds}</span></div>
+  <div className="ue-top"><span><i/> MESIN {mechanicTitle} · KREDIT GAME</span><span>PUTARAN {rounds}</span></div>
   <div className="ue-stage"><div className="ue-game-banner-wrap"><img className="ue-game-banner" src={`/banners/game-${gameId}.png`} alt={`Banner permainan ${p.title}`}/><span className="ue-game-banner-title">{p.title}</span></div><div className="ue-heading"><small>{language.subtitle}</small><h2>{p.title}</h2><p>{language.intro}</p></div>
    <div className={`ue-multiplier-track ${free>0||(spinning&&isFreeSpinRef.current)?'scatter':''}`} role="group" aria-label="Pengali runtuhan">
     {Array.from({length:free>0||(spinning&&isFreeSpinRef.current)?MAX_SCATTER_MULTIPLIER:MAX_NORMAL_MULTIPLIER},(_,index)=>{const multiplier=index+1;return <span key={multiplier} className={cascadeMultiplier===multiplier?'active':''} aria-current={cascadeMultiplier===multiplier?'step':undefined}>x{multiplier}</span>})}
@@ -163,14 +168,14 @@ export default function UniversalGameEngine({gameId,balance,setBalance,forceMode
    {scatterLoading&&<div className="ue-scatter-loader" role="status" aria-live="polite"><div className="ue-scatter-loader-card"><img src={`/symbols/scatter-${gameId}.png`} alt=""/><b>SCATTER MEMICU BONUS</b><span>Menyiapkan {bonusSpins} putaran gratis…</span><div className="ue-scatter-loader-bar"><i/></div></div></div>}
    {bonusResultStage&&<div className={`ue-bonus-result ${bonusResultStage}`} role="status" aria-live="polite"><div className="ue-bonus-result-card"><img src={`/symbols/scatter-${gameId}.png`} alt=""/>{bonusResultStage==='loading'?<><b>MENGHITUNG TOTAL KEMENANGAN</b><span>Menyiapkan hasil Scatter…</span><div className="ue-scatter-loader-bar"><i/></div></>:<><small>SCATTER SELESAI</small><strong className={`ue-bonus-result-title ${scatterWinTier.toLowerCase().replace(' ','-')}`}>{scatterWinTier}</strong><span>TOTAL KEMENANGAN</span><b className="ue-bonus-result-total">{money(scatterTotalWin)}</b><small>Tekan PUTAR untuk melanjutkan</small></>}</div></div>}
   </div>
-  <div className="ue-wallet-row"><div><small>SALDO VIRTUAL</small><b>{money(balance)}</b></div><div><small>{free>0||(spinning&&isFreeSpinRef.current)||bonusResultStage?'TOTAL WIN SCATTER':'MENANG / WIN'}</small><b className="ue-win">{money(displayedWin)}</b></div><div><small>PUTARAN GRATIS</small><b>{free}</b></div></div>
+  <div className="ue-wallet-row"><div><small>SALDO GAME</small><b>{money(balance)}</b></div><div><small>{free>0||(spinning&&isFreeSpinRef.current)||bonusResultStage?'TOTAL WIN SCATTER':'MENANG / WIN'}</small><b className="ue-win">{money(displayedWin)}</b></div><div><small>PUTARAN GRATIS</small><b>{free}</b></div></div>
   {betFocus?<div className="ue-bet-focus-panel"><small>{free>0?'TARUHAN TERKUNCI SAAT PUTARAN GRATIS':'ATUR NILAI TARUHAN · MAKSIMUM '+money(MAX_BET)}</small><div className="ue-bet-focus-stepper"><button aria-label={`Kurangi taruhan Rp ${BET_DECREASE_STEP}`} disabled={bet<=MIN_BET||spinning||free>0} onClick={()=>setBet(v=>Math.max(MIN_BET,v-BET_DECREASE_STEP))}>−</button><b>{money(bet)}</b><button aria-label={`Tambah taruhan Rp ${BET_INCREASE_STEP}`} disabled={bet>=MAX_BET||spinning||free>0} onClick={()=>setBet(v=>Math.min(MAX_BET,v+BET_INCREASE_STEP))}>+</button><button className="ue-bet-max" aria-label="Gunakan taruhan maksimum" disabled={spinning||free>0} onClick={()=>setBet(MAX_BET)}>MAX</button></div><button className="ue-bet-done" onClick={()=>setBetFocus(false)}>SELESAI</button></div>:<div className="ue-control-dock">
    <div className="ue-bet"><button className="ue-bet-open" disabled={spinning||free>0} onClick={()=>setBetFocus(true)}><Wallet size={15}/> ATUR TARUHAN</button><small>{free>0?'TERKUNCI SAAT PUTARAN GRATIS':'TARUHAN PER PUTARAN'}</small><div><button aria-label={`Kurangi taruhan Rp ${BET_DECREASE_STEP}`} disabled={bet<=MIN_BET||spinning||free>0} onClick={()=>setBet(v=>Math.max(MIN_BET,v-BET_DECREASE_STEP))}>−</button><b>{money(bet)}</b><button aria-label={`Tambah taruhan Rp ${BET_INCREASE_STEP}`} disabled={bet>=MAX_BET||spinning||free>0} onClick={()=>setBet(v=>Math.min(MAX_BET,v+BET_INCREASE_STEP))}>+</button></div></div>
    <button className="ue-spin" disabled={spinning||scatterLoading||bonusResultStage==='loading'||(!free&&balance<bet)} onClick={()=>startSpin()}><Zap size={27}/><span>{spinning?'MEMUTAR':scatterLoading?'SCATTER…':bonusResultStage==='loading'?'HASIL…':free?`GRATIS · ${free}`:'PUTAR'}</span></button>
    <div className="ue-side-tools"><button title={auto?'Hentikan putar otomatis':'Putar otomatis'} onClick={toggleAuto}>{auto?<Pause size={17}/>:<Play size={17}/>}<span>{auto?'STOP':'OTOMATIS'}</span></button><button title="Percepat animasi" onClick={()=>setTurbo(v=>!v)} className={turbo?'on':''}><FastForward size={17}/><span>{turbo?'CEPAT':'NORMAL'}</span></button><GameAudioControl enabled={sound} error={audioError} toggle={toggleSound}/><button title="Buka tabel pembayaran" onClick={()=>setShowPaytable(v=>!v)}><Info size={17}/><span>INFO</span></button></div>
   </div>}
-  <div className="ue-footstats"><span>RTP SESI · MAKS 100% <b>{rtp}%</b></span><span>RANTAI PECAHAN <b>{cascade}</b></span><span>MEKANIK <b>{mechanicTitle}</b></span></div>
-  {showPaytable&&<div className="ue-paytable"><div className="ue-paytable-head"><b>TABEL PEMBAYARAN · {p.title}</b><button onClick={()=>setShowPaytable(false)}>TUTUP</button></div>{paytable.map((x,index)=><div key={x.label}><span>{language.paytable[index]??x.label}</span><strong>{x.factor}× taruhan</strong></div>)}<div className="ue-symbol-values"><b>NILAI SIMBOL · PENGALI SIMBOL</b>{payableSymbols.map(symbol=><div key={symbol}><span>{symbolTitle(symbol)}</span><strong>{symbolValue(symbol)}×</strong></div>)}</div><small>Simbol umum bernilai lebih rendah; ikon langka bernilai lebih tinggi. Wild: {symbolTitle(p.wild)} · Scatter: {symbolTitle(p.scatter)} · Fitur: {featureText}. Pengali runtuhan naik berurutan dari x1; maksimal x{MAX_NORMAL_MULTIPLIER} normal dan x{MAX_SCATTER_MULTIPLIER} saat Free Spins Scatter, lalu kembali ke x1 jika tidak ada runtuhan. Jumlah kemenangan tidak dibatasi berdasarkan taruhan. RTP sesi dibatasi 100% dan bukan jaminan hasil. Semua hasil menggunakan kredit virtual.</small></div>}
+  <div className="ue-footstats"><span>RTP SESI · MAKS 100% <b>{rtp}%</b></span><span>PELUANG & HADIAH DISESUAIKAN DENGAN TARUHAN</span><span>RANTAI PECAHAN <b>{cascade}</b></span><span>MEKANIK <b>{mechanicTitle}</b></span></div>
+  {showPaytable&&<div className="ue-paytable"><div className="ue-paytable-head"><b>TABEL PEMBAYARAN · {p.title}</b><button onClick={()=>setShowPaytable(false)}>TUTUP</button></div>{paytable.map((x,index)=><div key={x.label}><span>{language.paytable[index]??x.label}</span><strong>{x.factor}× taruhan</strong></div>)}<div className="ue-symbol-values"><b>NILAI SIMBOL · PENGALI SIMBOL</b>{payableSymbols.map(symbol=><div key={symbol}><span>{symbolTitle(symbol)}</span><strong>{symbolValue(symbol)}×</strong></div>)}</div><small>Simbol umum bernilai lebih rendah; ikon langka bernilai lebih tinggi. Wild: {symbolTitle(p.wild)} · Scatter: {symbolTitle(p.scatter)} · Fitur: {featureText}. Pengali runtuhan naik berurutan dari x1; maksimal x{MAX_NORMAL_MULTIPLIER} normal dan x{MAX_SCATTER_MULTIPLIER} saat Free Spins Scatter. Hadiah pemain maksimal x{MAX_PLAYER_PAYOUT_MULTIPLIER} taruhan per putaran dan x{MAX_SCATTER_BONUS_MULTIPLIER} taruhan untuk bonus Scatter. RTP sesi dibatasi 100% dan bukan jaminan hasil. Semua hasil menggunakan kredit game lokal.</small></div>}
   {isAdmin&&<div className="ue-admin"><b><Zap size={14}/> QA PEMILIK AKTIF</b><span>{forceMode} · Pengali x{qa.multiplier} · Peluang bayar {qa.winChance}% · Scatter {qa.scatterChance}% · Bonus {qa.bonusFrequency}% · Faktor {qa.simulatedRtp}%</span></div>}
   {!isAdmin&&forceMode!=='Normal'&&<div className="ue-admin"><b><Zap size={14}/> PENGATURAN QA PEMILIK AKTIF</b><span>{forceMode} · Hasil demo lokal ini diatur oleh pemilik.</span></div>}
   <GameHistory title={p.title} entries={history} storageError={storageError} resultCounts={resultCounts}/>

@@ -1,6 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { gameHistoryKey, gameResultCountsKey, incrementGameResultCounts, normalizeGameHistory, normalizeGameResultCounts, prependGameHistory, summarizeGameResults } from './gameHistoryStore.js'
 import type { GameHistoryEntry, GameHistoryOutcome, GameResultCounts } from './gameHistoryStore.js'
+import { awardRoundProgress, createPlayerProfile, normalizePlayerProfiles, playerProfileKey, PLAYER_PROFILES_KEY } from './playerProgression.js'
+
+function recordPlayerProgress(entry: GameHistoryEntry) {
+  const savedUser = localStorage.getItem('damm_user')
+  const user = savedUser ? JSON.parse(savedUser) as { username?: unknown; role?: unknown } : null
+  if (user?.role === 'owner') return null
+  const username = typeof user?.username === 'string' && user.username.trim() ? user.username : 'Guest'
+  const rawProfiles = localStorage.getItem(PLAYER_PROFILES_KEY)
+  const profiles = normalizePlayerProfiles(rawProfiles ? JSON.parse(rawProfiles) : {})
+  const key = playerProfileKey(username)
+  const savedBalance = localStorage.getItem('damm_balance')
+  const initialBalance = savedBalance ? JSON.parse(savedBalance) as number : undefined
+  const current = profiles[key] ?? createPlayerProfile(username, initialBalance)
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`
+  const progress = awardRoundProgress(current, entry.bet, today)
+  localStorage.setItem(PLAYER_PROFILES_KEY, JSON.stringify({ ...profiles, [key]: progress.profile }))
+  return { ...progress, username }
+}
 
 function readGameHistory(gameId: number) {
   try {
@@ -55,9 +74,13 @@ export function useGameHistory(gameId: number) {
     try {
       localStorage.setItem(gameHistoryKey(gameId), JSON.stringify(next))
       localStorage.setItem(gameResultCountsKey(gameId), JSON.stringify(nextCounts))
+      const progress = recordPlayerProgress(nextEntry)
+      if (progress) {
+        window.dispatchEvent(new CustomEvent('damm-player-progress', { detail: progress }))
+      }
       setStorageError(false)
     } catch (error) {
-      console.error(`Unable to save history and result counts for game ${gameId}.`, error)
+      console.error(`Unable to save history, result counts, or player progression for game ${gameId}.`, error)
       setStorageError(true)
     }
   }, [gameId])

@@ -7,6 +7,7 @@ import GameAudioControl from './GameAudioControl'
 import GameHistory from './GameHistory'
 import { useGameAudio } from './useGameAudio'
 import { useGameHistory } from './useGameHistory'
+import { capPayoutToBet, playerRtp } from './gameEconomy.js'
 import './ArcadeGame.css'
 
 export type ArcadeGameId = 23 | 24 | 25
@@ -138,7 +139,11 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
   useEffect(() => clearTimer, [])
 
   const activeQaMultiplier = effectiveQaMultiplier(qa.multiplier, isAdmin)
-  const payout = (amount: number, currentMultiplier: number) => Math.round(amount * currentMultiplier * activeQaMultiplier)
+  const activeRtp = isAdmin ? qa.simulatedRtp : playerRtp(qa.simulatedRtp)
+  const payout = (amount: number, currentMultiplier: number) => {
+    const amountWon = Math.round(amount * currentMultiplier * activeQaMultiplier)
+    return isAdmin ? amountWon : capPayoutToBet(amountWon, amount)
+  }
   const slotMaxBet = (id: BetSlot['id']) => maxArcadeSlotBet(betSlots.filter(slot => slot.id !== id && slot.enabled).reduce((total, slot) => total + slot.amount, 0))
   const updateBetSlot = (id: BetSlot['id'], patch: Partial<BetSlot>) => {
     const otherStake = betSlots.filter(slot => slot.id !== id && slot.enabled).reduce((total, slot) => total + slot.amount, 0)
@@ -200,7 +205,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
     }
     const totalStake = selectedSlots.reduce((total, slot) => total + slot.amount, 0)
     if (balance < totalStake) {
-      setMessage(`Saldo virtual tidak cukup untuk ${money(totalStake)} taruhan.`)
+      setMessage(`Saldo game tidak cukup untuk ${money(totalStake)} taruhan.`)
       return
     }
 
@@ -223,7 +228,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
         ? selectedSlots[0].car
         : forced === 'Force Lose (QA)'
           ? -1
-          : raceOutcome(Math.random(), RACE_ODDS, qa.simulatedRtp)
+          : raceOutcome(Math.random(), RACE_ODDS, activeRtp)
       let elapsed = 0
       timerRef.current = window.setInterval(() => {
         elapsed += 1
@@ -262,7 +267,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
       ? 100
       : forced === 'Force Lose (QA)'
         ? 1.01
-        : crashMultiplier(Math.random(), qa.simulatedRtp)
+        : crashMultiplier(Math.random(), activeRtp)
     const advanceMultiplier = (nextMultiplier: number, reason: string) => {
       const autoBets = activeBetsRef.current.filter(bet =>
         !bet.settled && bet.autoCashout > 0 && bet.autoCashout < crashAt && nextMultiplier >= bet.autoCashout)
@@ -310,7 +315,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
 
   return <section className={`arcade-engine arcade-${mode}`} style={{ '--arcade-accent': accent } as CSSProperties}>
     <header className="arcade-heading">
-      <div><span className="arcade-eyebrow"><span/> SIMULATOR ARCADE · KREDIT VIRTUAL</span><h2>{title}</h2><p>{subtitle}</p></div>
+      <div><span className="arcade-eyebrow"><span/> ARCADE GAME · KREDIT GAME</span><h2>{title}</h2><p>{subtitle}</p></div>
       <div className="arcade-heading-actions"><GameAudioControl enabled={audioEnabled} error={audioError} toggle={toggleAudio}/><div className="arcade-wallet"><Wallet size={16}/><small>SALDO</small><b>{money(balance)}</b></div></div>
     </header>
 
@@ -353,7 +358,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
     </section>
 
     <div className={`arcade-message ${phase === 'bust' ? 'loss' : lastWin > 0 ? 'win' : ''}`} role="status">{message}</div>
-    {lastWin > 0 && <div className="arcade-last-win">TOTAL HADIAH VIRTUAL <b>{money(lastWin)}</b></div>}
+    {lastWin > 0 && <div className="arcade-last-win">TOTAL HADIAH GAME <b>{money(lastWin)}</b></div>}
 
     <div className="arcade-bet-slots">
       {betSlots.map(slot => {
@@ -379,10 +384,10 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
         {running
           ? <button className="arcade-primary" type="button" disabled>{mode === 'race' ? <><Flag size={17}/> BALAPAN…</> : 'RONDE BERJALAN'}</button>
           : <button className="arcade-primary" type="button" onClick={begin}>{phase === 'idle' ? mode === 'race' ? 'MULAI BALAPAN' : mode === 'flight' ? 'LEPAS LANDAS' : 'LUNCURKAN ROKET' : 'MAIN LAGI'}</button>}
-        <span>{isAdmin ? `PENGALI ADMIN x${activeQaMultiplier} · ` : ''}TARGET RTP {qa.simulatedRtp}%</span>
+        <span>{isAdmin ? `PENGALI ADMIN x${activeQaMultiplier} · ` : ''}RTP PEMAIN {activeRtp}% · HADIAH MAKS x5 BET</span>
       </div>
     </div>
-    <p className="arcade-disclaimer">Demo lokal saja. Saldo dan hasil sepenuhnya virtual; tidak ada pembayaran atau penarikan.</p>
+    <p className="arcade-disclaimer">Saldo dan hasil adalah kredit game lokal; tidak ada pembayaran uang sungguhan atau pencairan.</p>
     <GameHistory title={title} entries={history} storageError={storageError} resultCounts={resultCounts}/>
   </section>
 }

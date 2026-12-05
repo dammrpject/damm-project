@@ -8,10 +8,15 @@ test('penalty direction only scores when the keeper dives elsewhere', () => {
   assert.equal(isGoal(2, 2), false)
 })
 
-test('owner QA controls keeper outcomes for player penalty rounds', () => {
+test('QA controls set player keeper outcomes without overriding admin-owned outcomes', () => {
   assert.notEqual(keeperDirectionForShot(1, 0.5, 'Force Win (QA)', false), 1)
   assert.equal(keeperDirectionForShot(1, 0.5, 'Force Lose (QA)', false), 1)
-  assert.equal(keeperDirectionForShot(1, 0.99, 'Force Win (QA)', true), 2)
+  assert.equal(keeperDirectionForShot(1, 0.99, 'Force Win (QA)', true), 0)
+})
+
+test('normal penalty rounds make the keeper save more often than goals are scored', () => {
+  assert.equal(keeperDirectionForShot(1, 0.64, 'Normal', false), 1)
+  assert.notEqual(keeperDirectionForShot(1, 0.65, 'Normal', false), 1)
 })
 
 test('penalty rewards use score tiers and the game RTP setting', () => {

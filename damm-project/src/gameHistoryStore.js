@@ -95,7 +95,7 @@ export function incrementGameResultCounts(counts, outcome) {
 export function shouldForceLossForGame(gameId, counts) {
   const arcadeGame = gameId >= 23 && gameId <= 26
   const result = normalizeGameResultCounts(counts)
-  return !arcadeGame && result.wins > result.losses
+  return !arcadeGame && result.wins > 0 && result.losses < result.wins * 3
 }
 
 export function prependGameHistory(history, entry) {

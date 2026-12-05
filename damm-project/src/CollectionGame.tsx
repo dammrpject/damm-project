@@ -4,6 +4,7 @@ import type { CollectionKind } from './collectionCatalog'
 import { getCollectionGame } from './collectionCatalog'
 import { collectionPayout, randomIndex } from './collectionMath.js'
 import { shouldForceLossForGame } from './gameHistoryStore.js'
+import { playerRtp } from './gameEconomy.js'
 import GameAudioControl from './GameAudioControl'
 import GameHistory from './GameHistory'
 import { useGameAudio } from './useGameAudio'
@@ -69,13 +70,14 @@ export default function CollectionGame({ gameId, balance, setBalance, forceMode,
   if (!game) return <div className="collection-game"><p>Game tidak ditemukan.</p></div>
   const choices = getChoices(gameId, game.kind)
   const balanceLossPending = !isAdmin && forceMode === 'Normal' && shouldForceLossForGame(gameId, resultCounts)
+  const payoutRtp = isAdmin ? qa.simulatedRtp : playerRtp(qa.simulatedRtp)
   const activeChoice = choice || choices[0] || ''
   const canPlay = !busy && !fishing && bet > 0 && bet <= balance && (choices.length === 0 || Boolean(activeChoice)) &&
     (game.kind !== 'lottery' || gameId === 55 || /^\d+$/.test(lotteryNumber) && lotteryNumber.length === (gameId === 52 ? 2 : gameId === 53 ? 3 : 4))
 
   const settle = (wager: number, won: boolean, multiplier: number, headline: string, detail: string, cap = 25) => {
     const balancedLoss = won && balanceLossPending
-    const payout = collectionPayout(wager, won && !balancedLoss, multiplier, qa.simulatedRtp, game.defaultRtp, cap)
+    const payout = collectionPayout(wager, won && !balancedLoss, multiplier, payoutRtp, game.defaultRtp, cap)
     const resultHeadline = balancedLoss ? `${headline} · KALAH PENYEIMBANG` : headline
     const resultDetail = balancedLoss ? `${detail} Kekalahan penyeimbang diterapkan karena kemenangan sebelumnya lebih banyak.` : detail
     playAudio(payout > 0 ? 'win' : 'lose')
@@ -139,13 +141,13 @@ export default function CollectionGame({ gameId, balance, setBalance, forceMode,
         won = winOverride || (!loseOverride && lotteryNumber === drawn)
         payoutMultiplier = digits === 2 ? 18 : digits === 3 ? 22 : 25
       }
-      settle(bet, won, payoutMultiplier, won ? `Nomor ${drawn} cocok!` : `Nomor keluar: ${drawn}`, 'Undian acak virtual untuk hiburan; tidak terhubung ke undian resmi.', 25)
+      settle(bet, won, payoutMultiplier, won ? `Nomor ${drawn} cocok!` : `Nomor keluar: ${drawn}`, 'Undian acak untuk hiburan; tidak terhubung ke undian resmi.', 25)
     } else if (game.kind === 'jackpot') {
       const roll = randomIndex(Math.random(), 1000)
       const tier = roll < 10 ? { name: 'JACKPOT UTAMA', multiplier: 25 } : roll < 70 ? { name: 'JACKPOT MINI', multiplier: 5 } : roll < 270 ? { name: 'HADIAH KECIL', multiplier: 1.5 } : null
       const won = winOverride || (!loseOverride && Boolean(tier))
       const resultTier = winOverride ? { name: 'JACKPOT UTAMA · QA', multiplier: 25 } : loseOverride ? null : tier
-      settle(bet, won, resultTier?.multiplier ?? 0, resultTier?.name ?? 'Belum kena jackpot', 'Hadiah jackpot tetap virtual dan tidak progresif.', 25)
+      settle(bet, won, resultTier?.multiplier ?? 0, resultTier?.name ?? 'Belum kena jackpot', 'Hadiah jackpot berupa kredit game lokal dan tidak progresif.', 25)
     } else if (game.kind === 'oriental') {
       const symbols = getChoices(gameId, game.kind)
       const drawn = symbols[randomIndex(Math.random(), symbols.length)]
@@ -209,7 +211,7 @@ export default function CollectionGame({ gameId, balance, setBalance, forceMode,
 
   return <section className={`collection-engine collection-${game.kind}`}>
     <header className="collection-heading">
-      <div><div className="collection-eyebrow"><span/> SIMULASI LOKAL · KREDIT VIRTUAL</div><h2>{game.title}</h2><p>{game.description}</p></div>
+      <div><div className="collection-eyebrow"><span/> GAME LOKAL · KREDIT GAME</div><h2>{game.title}</h2><p>{game.description}</p></div>
       <div className="collection-heading-actions"><GameAudioControl enabled={audioEnabled} error={audioError} toggle={toggleAudio}/><div className="collection-wallet"><Wallet size={16}/><small>SALDO</small><b>{money(balance)}</b></div></div>
     </header>
     <div className="collection-notice"><Shield size={14}/> Tidak ada uang sungguhan, pasar crypto, pertandingan, atau undian resmi.</div>
@@ -219,7 +221,7 @@ export default function CollectionGame({ gameId, balance, setBalance, forceMode,
       {game.kind === 'running' && <div className="collection-runners">{RACE_CHOICES.map((runner,index)=><div className="collection-runner" key={runner}><span>{index+1}</span><b>{runner}</b><div><i style={{width:result?.headline.includes(runner)?'100%':`${40+index*9}%`}}/></div></div>)}</div>}
       {game.kind === 'cards' && <div className="collection-card-display"><span>♠</span><strong>{gameId === 27 ? result?.headline.match(/Skor kamu \d+/)?.[0] ?? '21' : result?.headline.replace('Tebakan tepat: ','') ?? 'DEAL'}</strong><span>♥</span></div>}
       {game.kind === 'fishing' && <div className="collection-fishing-scene"><Fish size={45}/><strong>{fishing ? `LEMPARAN ${fishing.casts + 1} / 3` : result?.headline ?? 'SIAP MEMANCING'}</strong><span>{fishCaught.join(' · ') || 'Laut simulasi, tangkapan acak'}</span></div>}
-      {game.kind === 'jackpot' && <div className="collection-jackpot-scene"><Crown size={48}/><strong>{result?.headline ?? 'JACKPOT VIRTUAL'}</strong><span>Hadiah lokal · tidak progresif</span></div>}
+      {game.kind === 'jackpot' && <div className="collection-jackpot-scene"><Crown size={48}/><strong>{result?.headline ?? 'JACKPOT GAME'}</strong><span>Hadiah lokal · tidak progresif</span></div>}
       {game.kind === 'oriental' && <div className="collection-oriental-scene"><div><span>龍</span><span>福</span><span>玉</span></div><strong>{result?.headline ?? 'PILIH SIMBOL'}</strong></div>}
       {game.kind === 'lottery' && <div className="collection-lottery-number">{result?.headline.match(/(?:Nomor keluar: |Nomor )(\d+)/)?.[1] ?? '—'.repeat(gameId === 55 ? 1 : lotteryDigits)}</div>}
       {result && <div className={`collection-result ${result.won ? 'is-win' : 'is-loss'}`}><strong>{result.headline}</strong><span>{result.detail}</span><b>{result.won ? `MENANG ${money(result.payout)}` : 'COBA LAGI'}</b></div>}
@@ -231,7 +233,7 @@ export default function CollectionGame({ gameId, balance, setBalance, forceMode,
       {game.kind === 'lottery' && gameId !== 55 && <label className="collection-number-entry">PILIH {lotteryDigits} DIGIT<input inputMode="numeric" maxLength={lotteryDigits} value={lotteryNumber} onChange={event=>setLotteryNumber(event.target.value.replace(/\D/g,'').slice(0,lotteryDigits))} placeholder={'0'.repeat(lotteryDigits)}/></label>}
       {fishing ? <button className="collection-play" onClick={castLine}><Fish size={16}/> LEMPAR PANCING · {3-fishing.casts} LAGI</button> : <button className="collection-play" onClick={startRound} disabled={!canPlay}><Play size={16}/> {busy?'MEMPROSES…':'MULAI · '+money(bet)}</button>}
       {result && <button className="collection-reset" onClick={()=>{setResult(null);setChart([])}}><RotateCcw size={13}/> Putaran baru</button>}
-      <p className="collection-footnote"><Sparkles size={12}/> RTP target {qa.simulatedRtp}% · Batas taruhan {money(MAX_GAME_BET)}.</p>
+      <p className="collection-footnote"><Sparkles size={12}/> RTP pemain maksimal {payoutRtp}% · Hadiah maksimal x5 taruhan · Batas taruhan {money(MAX_GAME_BET)}.</p>
     </div>
     <GameHistory title={game.title} entries={history} storageError={storageError} resultCounts={resultCounts}/>
   </section>

@@ -31,7 +31,7 @@ test('virtual payouts apply the per-game RTP and enforce the configured reward c
   assert.equal(collectionPayout(1000, false, 5, 90, 90), 0)
   assert.equal(collectionPayout(1000, true, 2, 90, 90), 2000)
   assert.equal(collectionPayout(1000, true, 2, 80, 90), 1778)
-  assert.equal(collectionPayout(1000, true, 1000, 90, 90, 25), 25000)
+  assert.equal(collectionPayout(1000, true, 1000, 90, 90, 25), 5000)
 })
 
 test('game banner titles stay visible and shrink according to each title length', async () => {

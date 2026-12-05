@@ -6,7 +6,7 @@ export type EngineProfile = {
 }
 
 // Each entry defines its own theme, symbols, grid, feature and payout table.
-// All balances and results are virtual. These are original genre-inspired simulators.
+// Balances and results use local game credits. These are original genre-inspired simulators.
 export const ENGINE_PROFILES:Record<number,EngineProfile> = {
   1:{gameId:1,title:'MAHJONG FORTUNE',subtitle:'Jade Temple Collection',mechanic:'tumble',rows:4,cols:5,symbols:['DRAGON','JADE','GEM','BLOSSOM','GOLD','TILE','BAMBOO','PHOENIX'],wild:'DRAGON',scatter:'GOLD',bonusName:'Jade Free Spins',feature:'Tile Tumble + expanding wild',paytable:[{label:'3 matching tiles',factor:1.2},{label:'4 matching tiles',factor:2.5},{label:'5+ matching tiles',factor:5}],accent:'#e6bd73',intro:'Collect matching jade tiles to trigger cascading wins.'},
   2:{gameId:2,title:'MAHJONG DYNASTY',subtitle:'Imperial Jade Reels',mechanic:'tumble',rows:4,cols:5,symbols:['DRAGON','PHOENIX','GEM','BLOSSOM','GOLD','BAMBOO','WIND','MOON'],wild:'DRAGON',scatter:'MOON',bonusName:'Imperial Spins',feature:'Multi-stage tumble + wild upgrade',paytable:[{label:'3 matching tiles',factor:1.4},{label:'4 matching tiles',factor:3},{label:'5+ matching tiles',factor:6}],accent:'#d6a5ef',intro:'Build tile chains and unlock imperial bonus rounds.'},

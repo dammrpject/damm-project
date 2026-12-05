@@ -60,7 +60,7 @@ test('the three original arcade games are catalogued and routed to their own eng
   assert.match(arcade, /damm_arcade_history_\$\{gameId\}/)
   assert.match(arcade, /rocket-flight-path/)
   assert.match(app, /game-room-credit/)
-  assert.match(app, /Deposit Virtual/)
+  assert.match(app, /TOP UP SALDO/)
   assert.match(app, /DepositForm topup=\{topup\}/)
 })
 

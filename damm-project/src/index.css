@@ -102,3 +102,20 @@
 @keyframes ue-win-fragment-a{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}35%{opacity:1}100%{opacity:0;transform:translate(-145%,65%) scale(.1)}}
 @keyframes ue-win-fragment-b{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}35%{opacity:1}100%{opacity:0;transform:translate(45%,75%) scale(.1)}}
 @media(prefers-reduced-motion:reduce){.ue-reels.rolling .ue-symbol,.ue-reels.rolling .ue-art,.ue-reels.cascade-dropping .ue-symbol,.ue-reels .ue-symbol.scatter-trigger,.ue-reels .ue-symbol.scatter-trigger::before,.ue-reels .ue-symbol.scatter-trigger .ue-scatter-mark,.ue-reels.rolling .ue-symbol.symbol-shatter,.ue-reels.rolling .ue-symbol.symbol-shatter::before,.ue-reels.rolling .ue-symbol.symbol-shatter::after{animation:none!important}}
+.leaderboard-notice{display:flex;align-items:center;gap:9px;margin:0 0 14px;padding:12px 14px;border:1px solid #35456b;border-radius:10px;background:#121d38;color:#aab8dc;font-size:10px;line-height:1.5}
+.leaderboard-notice svg{flex:none;color:#80dce8}
+.leaderboard-row{display:flex;align-items:center;gap:13px;padding:13px 3px;border-bottom:1px solid #252e4d}
+.leaderboard-row.current{margin:0 -17px;padding-right:20px;padding-left:20px;background:#4d2a8a22}
+.leaderboard-position{display:grid;width:30px;height:30px;flex:none;place-items:center;border-radius:9px;background:#1a2342;color:#adb9da;font:700 12px 'Space Grotesk'}
+.leaderboard-position.top{background:#47351d;color:#f5d487}
+.leaderboard-player{display:flex;min-width:0;flex:1;flex-direction:column;gap:4px}
+.leaderboard-player b{overflow:hidden;color:#f2f4ff;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.leaderboard-player small{color:#8e9dc4;font-size:9px}
+.leaderboard-row>strong{color:#8ee7c6;font:700 12px 'Space Grotesk';white-space:nowrap}
+.rank-up-banner{display:flex;align-items:center;gap:9px;margin:0 auto 10px;padding:10px 13px;border:1px solid #746033;border-radius:9px;background:#302819;color:#f5d68e;font-size:10px}
+.rank-up-banner>span{flex:1}
+.rank-up-banner button{display:grid;place-items:center;background:transparent;color:#e3cb91}
+.player-rank-summary{display:flex;align-items:center;gap:8px;margin-top:8px}
+.player-rank-summary b{padding:4px 7px;border-radius:6px;background:#352652;color:#d9bdff;font-size:9px}
+.player-rank-summary span{color:#9ba9cb;font-size:9px}
+@media(max-width:600px){.leaderboard-row.current{margin:0 -17px}.leaderboard-row{gap:9px}.leaderboard-row>strong{font-size:10px}.player-rank-summary{align-items:flex-start;flex-direction:column;gap:5px}}

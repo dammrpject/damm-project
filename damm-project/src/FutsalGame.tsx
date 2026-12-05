@@ -8,6 +8,7 @@ import GameHistory from './GameHistory'
 import { useGameAudio } from './useGameAudio'
 import { useGameHistory } from './useGameHistory'
 import { MAX_GAME_BET } from './betLimits.js'
+import { capPayoutToBet, playerRtp } from './gameEconomy.js'
 import './FutsalGame.css'
 
 type Props = {
@@ -33,6 +34,7 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
   const { history, recordGame, storageError, resultCounts } = useGameHistory(26)
   const { enabled: audioEnabled, error: audioError, toggle: toggleAudio, play: playAudio } = useGameAudio(26)
   const activeQaMultiplier = effectiveQaMultiplier(qa.multiplier, isAdmin)
+  const activeRtp = isAdmin ? qa.simulatedRtp : playerRtp(qa.simulatedRtp)
   const [bet, setBet] = useState(1000)
   const [phase, setPhase] = useState<Phase>('ready')
   const [shots, setShots] = useState<Shot[]>([])
@@ -49,7 +51,7 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
   const begin = () => {
     if (phaseRef.current === 'playing') return
     if (balance < bet) {
-      setMessage('Saldo virtual tidak cukup untuk memulai pertandingan.')
+      setMessage('Saldo game tidak cukup untuk memulai pertandingan.')
       return
     }
     shotsRef.current = []
@@ -81,7 +83,8 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
 
     if (shotNumber < MAX_SHOTS) return
 
-    const win = futsalPayout(bet, nextScore, qa.simulatedRtp, activeQaMultiplier)
+    const rawWin = futsalPayout(bet, nextScore, activeRtp, activeQaMultiplier)
+    const win = isAdmin ? rawWin : capPayoutToBet(rawWin, bet)
     playAudio(win > 0 ? 'win' : 'lose')
     setLastWin(win)
     setPhase('complete')
@@ -101,8 +104,8 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
 
   return <section className="futsal-engine" style={{ '--futsal-accent': '#8fe6c6' } as CSSProperties}>
     <header className="futsal-heading">
-      <div><span className="futsal-eyebrow">ARCADE · OLAHRAGA · KREDIT VIRTUAL</span><h2>FUTSAL PENALTY RUSH</h2><p>Lima tendangan. Pilih sudut dan coba cetak gol melewati kiper.</p></div>
-      <div className="futsal-heading-actions"><GameAudioControl enabled={audioEnabled} error={audioError} toggle={toggleAudio}/><div className="futsal-wallet"><Wallet size={16}/><small>SALDO VIRTUAL</small><b>{money(balance)}</b></div></div>
+      <div><span className="futsal-eyebrow">ARCADE · OLAHRAGA · KREDIT GAME</span><h2>FUTSAL PENALTY RUSH</h2><p>Lima tendangan. Pilih sudut dan coba cetak gol melewati kiper.</p></div>
+      <div className="futsal-heading-actions"><GameAudioControl enabled={audioEnabled} error={audioError} toggle={toggleAudio}/><div className="futsal-wallet"><Wallet size={16}/><small>SALDO GAME</small><b>{money(balance)}</b></div></div>
     </header>
 
     <div className={`futsal-arena ${lastShot ? lastShot.goal ? 'goal' : 'saved' : ''}`}>
@@ -123,7 +126,7 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
     </div>
 
     <div className={`futsal-message ${phase === 'complete' ? lastWin ? 'win' : 'loss' : ''}`} role="status">{message}</div>
-    {phase === 'complete' && <div className="futsal-summary"><Trophy size={15}/><span>HADIAH VIRTUAL</span><b>{money(lastWin)}</b></div>}
+    {phase === 'complete' && <div className="futsal-summary"><Trophy size={15}/><span>HADIAH GAME</span><b>{money(lastWin)}</b></div>}
 
     <div className="futsal-controls">
       <div className="futsal-bet">
@@ -134,7 +137,7 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
         ? <div className="futsal-shoot-controls">{DIRECTIONS.map((direction,index)=><button type="button" key={direction} onClick={()=>shoot(index)}><Goal size={15}/>{direction}</button>)}</div>
         : <button className="futsal-start" type="button" onClick={begin}>{phase === 'complete' ? <><RotateCcw size={15}/> MAIN LAGI</> : 'MULAI PERTANDINGAN'}</button>}
     </div>
-    <div className="futsal-footnote">{isAdmin ? `Pengali admin x${activeQaMultiplier} · ` : ''}RTP target {qa.simulatedRtp}% · Taruhan maks {money(MAX_GAME_BET)} · Demo lokal.</div>
+    <div className="futsal-footnote">{isAdmin ? `Pengali admin x${activeQaMultiplier} · ` : ''}RTP pemain {activeRtp}% · Hadiah maks x5 taruhan · Taruhan maks {money(MAX_GAME_BET)} · Demo lokal.</div>
     <GameHistory title="FUTSAL" entries={history} storageError={storageError} resultCounts={resultCounts}/>
   </section>
 }

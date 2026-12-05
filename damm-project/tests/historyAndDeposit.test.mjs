@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { canMakeDeposit, consumeDepositCredit, FREE_DAILY_DEPOSITS, grantAdDepositCredit, normalizeDepositQuota } from '../src/depositQuota.js'
+import { canMakeDeposit, consumeDepositCredit, FREE_DAILY_CREDIT_LIMIT, FREE_DAILY_DEPOSITS, grantAdDepositCredit, normalizeDepositQuota } from '../src/depositQuota.js'
 import { gameHistoryKey, gameResultCountsKey, incrementGameResultCounts, normalizeGameHistory, normalizeGameResultCounts, prependGameHistory, readRecentGameHistory, readRecentlyPlayedGames, shouldForceLossForGame, summarizeGameResults } from '../src/gameHistoryStore.js'
 import { clampGameBet, MAX_GAME_BET, maxArcadeSlotBet } from '../src/betLimits.js'
 
@@ -11,7 +11,16 @@ test('daily deposit quota resets at the date boundary and grants exactly five fr
   for (let count = 0; count < 5; count++) quota = consumeDepositCredit(quota)
   assert.equal(quota.freeUsed, 5)
   assert.equal(canMakeDeposit(quota), false)
-  assert.deepEqual(normalizeDepositQuota(quota, '2026-12-05'), { date: '2026-12-05', freeUsed: 0, adCredits: 0 })
+  assert.deepEqual(normalizeDepositQuota(quota, '2026-12-05'), { date: '2026-12-05', freeUsed: 0, adCredits: 0, creditUsed: 0 })
+})
+
+test('daily top-ups cannot exceed the fixed local game-credit budget', () => {
+  let quota = normalizeDepositQuota(null, '2026-12-04')
+  assert.equal(FREE_DAILY_CREDIT_LIMIT, 50_000)
+  quota = consumeDepositCredit(quota, 50_000)
+  assert.equal(quota.creditUsed, FREE_DAILY_CREDIT_LIMIT)
+  assert.equal(canMakeDeposit(quota), false)
+  assert.throws(() => consumeDepositCredit(quota, 1_000), /Daily game-credit top-up limit/)
 })
 
 test('one rewarded-ad credit enables one additional deposit', () => {
@@ -54,7 +63,9 @@ test('game result counts are cumulative, normalized, and force losses only for n
   assert.deepEqual(incrementGameResultCounts({ wins: 1, losses: 0 }, 'loss'), { wins: 1, losses: 1, pushes: 0 })
   assert.deepEqual(normalizeGameResultCounts({ wins: 2.8, losses: -1, pushes: Number.NaN }), { wins: 2, losses: 0, pushes: 0 })
   assert.equal(shouldForceLossForGame(1, { wins: 3, losses: 2 }), true)
-  assert.equal(shouldForceLossForGame(1, { wins: 3, losses: 3 }), false)
+  assert.equal(shouldForceLossForGame(1, { wins: 1, losses: 2 }), true)
+  assert.equal(shouldForceLossForGame(1, { wins: 1, losses: 3 }), false)
+  assert.equal(shouldForceLossForGame(1, { wins: 3, losses: 9 }), false)
   for (const gameId of [23, 24, 25, 26]) {
     assert.equal(shouldForceLossForGame(gameId, { wins: 3, losses: 0 }), false)
   }
@@ -111,7 +122,8 @@ test('game history displays lifetime result totals and stores an explicit date a
 test('owner gets a session-only Rp1 billion balance at login, separate from player balance', async () => {
   const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
   assert.match(app, /const \[ownerBalance,setOwnerBalance\] = useState\(0\)/)
-  assert.match(app, /user\?\.role==='owner'\?ownerBalance:balance/)
+  assert.match(app, /const walletBalance=user\?\.role==='owner'\?ownerBalance:user\?\.role==='player'\?\(activePlayerProfile\?\.balance\?\?INITIAL_PLAYER_BALANCE\):guestBalance/)
+  assert.match(app, /setPlayerProfiles\(current=>\(\{\.\.\.current,\[key\]:createPlayerProfile\(name,INITIAL_PLAYER_BALANCE\)\}\)\)/)
   assert.match(app, /const role=loginPass===.+\?'owner':'player'/)
   assert.match(app, /onClick=\{login\}>Masuk<\/button>/)
   assert.doesNotMatch(app, /Masuk sebagai Player Demo|Masuk Owner Demo/)
@@ -134,7 +146,11 @@ test('all game engines store their own round histories and transactions are depo
   const app = sources[0]
   assert.match(app, /FREE_DAILY_DEPOSITS/)
   assert.match(app, /Tonton iklan demo/)
-  assert.match(app, /Penarikan Virtual/)
+  assert.match(app, /Tarik Saldo Game/)
+  assert.match(app, /top up saldo game/)
+  assert.match(app, /deposit virtual/)
+  assert.match(app, /kredit game lokal, tidak dapat dibeli dengan uang, ditransfer, atau dicairkan/)
+  assert.doesNotMatch(sources.join('\n'), /(?:SALDO|KREDIT|HADIAH) VIRTUAL/i)
   assert.match(app, /isFinancialTransaction/)
   for (const source of sources.slice(1)) assert.doesNotMatch(source, /addTx\(/)
   const historyView = await readFile(new URL('../src/GameHistory.tsx', import.meta.url), 'utf8')
