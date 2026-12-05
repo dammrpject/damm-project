@@ -4,7 +4,9 @@ import type { CollectionKind } from './collectionCatalog'
 import { getCollectionGame } from './collectionCatalog'
 import { collectionPayout, randomIndex } from './collectionMath.js'
 import { shouldForceLossForGame } from './gameHistoryStore.js'
+import GameAudioControl from './GameAudioControl'
 import GameHistory from './GameHistory'
+import { useGameAudio } from './useGameAudio'
 import { useGameHistory } from './useGameHistory'
 import { MAX_GAME_BET } from './betLimits.js'
 import './CollectionGame.css'
@@ -53,6 +55,7 @@ export function isCollectionGameId(gameId: number): boolean {
 
 export default function CollectionGame({ gameId, balance, setBalance, forceMode, qa, isAdmin, onGameLog }: Props) {
   const { history, recordGame, storageError, resultCounts } = useGameHistory(gameId)
+  const { enabled: audioEnabled, error: audioError, toggle: toggleAudio, play: playAudio } = useGameAudio(gameId)
   const game = getCollectionGame(gameId)
   const [bet, setBet] = useState(1000)
   const [choice, setChoice] = useState('')
@@ -75,6 +78,7 @@ export default function CollectionGame({ gameId, balance, setBalance, forceMode,
     const payout = collectionPayout(wager, won && !balancedLoss, multiplier, qa.simulatedRtp, game.defaultRtp, cap)
     const resultHeadline = balancedLoss ? `${headline} · KALAH PENYEIMBANG` : headline
     const resultDetail = balancedLoss ? `${detail} Kekalahan penyeimbang diterapkan karena kemenangan sebelumnya lebih banyak.` : detail
+    playAudio(payout > 0 ? 'win' : 'lose')
     if (payout) {
       setBalance(previous => previous + payout)
     }
@@ -88,6 +92,7 @@ export default function CollectionGame({ gameId, balance, setBalance, forceMode,
     if (!canPlay) return
     setBusy(true)
     setBalance(previous => Math.max(0, previous - bet))
+    playAudio('spin')
     setResult(null)
     setChart([])
 
@@ -185,6 +190,7 @@ export default function CollectionGame({ gameId, balance, setBalance, forceMode,
     if (!fishing) return
     const catchRoll = Math.random()
     const fishName = catchRoll < 0.25 ? 'Kosong' : catchRoll < 0.65 ? 'Ikan kecil' : catchRoll < 0.9 ? 'Ikan karang' : 'Ikan langka'
+    playAudio(fishName === 'Kosong' ? 'lose' : 'win')
     const value = fishName === 'Ikan kecil' ? 0.15 : fishName === 'Ikan karang' ? 0.3 : fishName === 'Ikan langka' ? 0.8 : 0
     const totalMultiplier = fishing.totalMultiplier + value
     const casts = fishing.casts + 1
@@ -204,7 +210,7 @@ export default function CollectionGame({ gameId, balance, setBalance, forceMode,
   return <section className={`collection-engine collection-${game.kind}`}>
     <header className="collection-heading">
       <div><div className="collection-eyebrow"><span/> SIMULASI LOKAL · KREDIT VIRTUAL</div><h2>{game.title}</h2><p>{game.description}</p></div>
-      <div className="collection-wallet"><Wallet size={16}/><small>SALDO</small><b>{money(balance)}</b></div>
+      <div className="collection-heading-actions"><GameAudioControl enabled={audioEnabled} error={audioError} toggle={toggleAudio}/><div className="collection-wallet"><Wallet size={16}/><small>SALDO</small><b>{money(balance)}</b></div></div>
     </header>
     <div className="collection-notice"><Shield size={14}/> Tidak ada uang sungguhan, pasar crypto, pertandingan, atau undian resmi.</div>
     <div className="collection-stage">

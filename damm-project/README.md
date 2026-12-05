@@ -20,6 +20,7 @@ Satu paket gabungan dari fondasi platform dan seluruh pekerjaan Stage 3.1–3.6.
 - Enam banner SVG orisinal untuk keluarga permainan koleksi.
 - Tiga game arcade pertama mendukung dua slot taruhan aktif secara mandiri; game roket/penerbangan punya auto-cashout per slot dan riwayat delapan pengali terakhir tersimpan per game.
 - Kontrol game berbahasa Indonesia: taruhan, putar, putar otomatis, hentikan otomatis, cepat, suara, tabel pembayaran, putaran gratis, pengali bonus, serta animasi dan efek suara Web Audio.
+- Setiap satu dari 66 game memiliki lagu instrumental Web Audio yang dibuat khusus, dengan musik Scatter berbeda per game dan efek suara putar, menang/kalah, serta pecahan. Tekan AUDIO OFF/ON untuk mengaktifkan atau mematikan audio; musik dimulai setelah interaksi karena kebijakan autoplay browser.
 - Mode Putar Cepat memperpendek jeda putaran dan animasi runtuhan, tanpa mengubah proses RNG.
 - Setiap simbol di papan dapat dipilih untuk melihat perkiraan harganya. Nilainya mengikuti taruhan, nilai simbol, tabel pembayaran, dan pengali aktif; Scatter/Wild menjelaskan fungsi khususnya.
 - Scatter memicu 12 Free Spins untuk 3 simbol dan 14 untuk 4; setiap scatter tambahan memberi 2 putaran lagi. Jika Scatter muncul kembali saat Free Spins, bonus bertambah 4 putaran. Scatter acak alami dibatasi empat simbol per putaran. Taruhan terkunci selama Free Spins aktif.

@@ -3,7 +3,9 @@ import type { CSSProperties } from 'react'
 import { CarFront, Flag, Gauge, Plane, Rocket, Wallet } from 'lucide-react'
 import { crashMultiplier, effectiveQaMultiplier, isCashoutAvailable, raceOutcome } from './arcadeMath.js'
 import { clampGameBet, MAX_GAME_BET, maxArcadeSlotBet } from './betLimits.js'
+import GameAudioControl from './GameAudioControl'
 import GameHistory from './GameHistory'
+import { useGameAudio } from './useGameAudio'
 import { useGameHistory } from './useGameHistory'
 import './ArcadeGame.css'
 
@@ -64,6 +66,7 @@ function flightCheckpoint(step: number) {
 export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa, isAdmin, onSpinLog }: Props) {
   const { mode, title, subtitle, accent } = GAME_INFO[gameId]
   const { history, recordGame, storageError, resultCounts } = useGameHistory(gameId)
+  const { enabled: audioEnabled, error: audioError, toggle: toggleAudio, play: playAudio } = useGameAudio(gameId)
   const [betSlots, setBetSlots] = useState<BetSlot[]>(newBetSlots)
   const [activeBets, setActiveBets] = useState<ActiveBet[]>([])
   const [phase, setPhaseState] = useState<Phase>('idle')
@@ -159,6 +162,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
     if (!slot || slot.settled) return
 
     const amount = payout(slot.amount, cashoutAt)
+    playAudio('win')
     const next = activeBetsRef.current.map(bet => bet.id === id
       ? { ...bet, settled: true, payout: amount, cashoutAt }
       : bet)
@@ -179,6 +183,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
     const totalStake = activeBetsRef.current.reduce((total, bet) => total + bet.amount, 0)
     const totalPayout = next.reduce((total, bet) => total + bet.payout, 0)
     recordGame({ bet: totalStake, payout: totalPayout, summary: `Ronde berakhir x${crashAt.toFixed(2)}`, outcome: totalPayout > 0 ? 'win' : 'loss' })
+    playAudio(totalPayout > 0 ? 'win' : 'lose')
     setActiveBetsSync(next)
     setPhase('bust')
     setMessage(`${reason} Ronde berakhir di x${crashAt.toFixed(2)}. ${lostCount ? `${lostCount} taruhan yang belum diamankan kalah.` : 'Semua taruhan sudah diamankan.'}`)
@@ -209,6 +214,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
     setRaceProgress(0)
     setRaceWinner(null)
     setBalance(previous => Math.max(0, previous - totalStake))
+    playAudio('spin')
     onSpinLog(`${title}: ${selectedSlots.length} taruhan dimulai dengan total ${money(totalStake)}.`)
 
     const forced = !isAdmin ? forceMode : 'Normal'
@@ -236,6 +242,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
         setActiveBetsSync(results)
         const totalPayout = results.reduce((total, bet) => total + bet.payout, 0)
         recordGame({ bet: totalStake, payout: totalPayout, summary: `${winner < 0 ? 'Rival' : CARS[winner].name} finis pertama`, outcome: totalPayout > 0 ? 'win' : 'loss' })
+        playAudio(totalPayout > 0 ? 'win' : 'lose')
         if (totalPayout > 0) {
           setLastWin(totalPayout)
           setMessage(`${CARS[winner].name} finis pertama. Total hadiah: ${money(totalPayout)}.`)
@@ -304,7 +311,7 @@ export default function ArcadeGame({ gameId, balance, setBalance, forceMode, qa,
   return <section className={`arcade-engine arcade-${mode}`} style={{ '--arcade-accent': accent } as CSSProperties}>
     <header className="arcade-heading">
       <div><span className="arcade-eyebrow"><span/> SIMULATOR ARCADE · KREDIT VIRTUAL</span><h2>{title}</h2><p>{subtitle}</p></div>
-      <div className="arcade-wallet"><Wallet size={16}/><small>SALDO</small><b>{money(balance)}</b></div>
+      <div className="arcade-heading-actions"><GameAudioControl enabled={audioEnabled} error={audioError} toggle={toggleAudio}/><div className="arcade-wallet"><Wallet size={16}/><small>SALDO</small><b>{money(balance)}</b></div></div>
     </header>
 
     <div className={`arcade-scene ${running ? 'is-running' : ''} ${finished ? 'is-finished' : ''}`}>

@@ -1,0 +1,4 @@
+.game-audio-control{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.game-audio-control button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 10px;border:1px solid rgba(160,177,223,.22);border-radius:9px;background:rgba(255,255,255,.045);color:#aab7d9;font-size:9px;font-weight:800;letter-spacing:.04em;cursor:pointer}
+.game-audio-control button.enabled{border-color:rgba(88,230,184,.42);background:rgba(55,195,148,.1);color:#72ebbd}
+.game-audio-control small{max-width:180px;color:#ff9eae;font-size:9px;text-align:right}

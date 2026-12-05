@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Goal, RotateCcw, Trophy, Wallet } from 'lucide-react'
 import { effectiveQaMultiplier } from './arcadeMath.js'
+import GameAudioControl from './GameAudioControl'
 import { futsalPayout, isGoal, keeperDirectionForShot } from './futsalMath.js'
 import GameHistory from './GameHistory'
+import { useGameAudio } from './useGameAudio'
 import { useGameHistory } from './useGameHistory'
 import { MAX_GAME_BET } from './betLimits.js'
 import './FutsalGame.css'
@@ -29,6 +31,7 @@ export function isFutsalGameId(id: number) {
 
 export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin, onGameLog }: Props) {
   const { history, recordGame, storageError, resultCounts } = useGameHistory(26)
+  const { enabled: audioEnabled, error: audioError, toggle: toggleAudio, play: playAudio } = useGameAudio(26)
   const activeQaMultiplier = effectiveQaMultiplier(qa.multiplier, isAdmin)
   const [bet, setBet] = useState(1000)
   const [phase, setPhase] = useState<Phase>('ready')
@@ -56,6 +59,7 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
     setPhase('playing')
     phaseRef.current = 'playing'
     setMessage('Pilih arah tendangan!')
+    playAudio('spin')
     setBalance(previous => Math.max(0, previous - bet))
     onGameLog(`Futsal Penalty Rush: pertandingan dimulai dengan ${money(bet)}.`)
   }
@@ -64,6 +68,7 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
     if (phaseRef.current !== 'playing' || shotsRef.current.length >= MAX_SHOTS) return
     const keeper = keeperDirectionForShot(direction, Math.random(), forceMode, isAdmin)
     const goal = isGoal(direction, keeper)
+    playAudio(goal ? 'win' : 'shatter')
     const nextShots = [...shotsRef.current, { direction, keeper, goal }]
     shotsRef.current = nextShots
     setShots(nextShots)
@@ -77,6 +82,7 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
     if (shotNumber < MAX_SHOTS) return
 
     const win = futsalPayout(bet, nextScore, qa.simulatedRtp, activeQaMultiplier)
+    playAudio(win > 0 ? 'win' : 'lose')
     setLastWin(win)
     setPhase('complete')
     phaseRef.current = 'complete'
@@ -96,7 +102,7 @@ export default function FutsalGame({ balance, setBalance, qa, forceMode, isAdmin
   return <section className="futsal-engine" style={{ '--futsal-accent': '#8fe6c6' } as CSSProperties}>
     <header className="futsal-heading">
       <div><span className="futsal-eyebrow">ARCADE · OLAHRAGA · KREDIT VIRTUAL</span><h2>FUTSAL PENALTY RUSH</h2><p>Lima tendangan. Pilih sudut dan coba cetak gol melewati kiper.</p></div>
-      <div className="futsal-wallet"><Wallet size={16}/><small>SALDO VIRTUAL</small><b>{money(balance)}</b></div>
+      <div className="futsal-heading-actions"><GameAudioControl enabled={audioEnabled} error={audioError} toggle={toggleAudio}/><div className="futsal-wallet"><Wallet size={16}/><small>SALDO VIRTUAL</small><b>{money(balance)}</b></div></div>
     </header>
 
     <div className={`futsal-arena ${lastShot ? lastShot.goal ? 'goal' : 'saved' : ''}`}>

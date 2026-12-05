@@ -24,6 +24,8 @@
   gap: 12px;
 }
 
+.arcade-heading-actions { display:flex; align-items:center; gap:8px; }
+
 .arcade-heading h2 {
   margin: 5px 0 3px;
   color: var(--arcade-accent);
