@@ -7,7 +7,7 @@ Satu paket gabungan dari fondasi platform dan seluruh pekerjaan Stage 3.1–3.6.
 - Lobby responsif, katalog 66 game, pencarian, kategori, favorit, halaman detail game.
 - Katalog dikelompokkan menjadi Slot, Arcade, Kartu, Lomba Lari, Mancing, Crypto Demo, Taruhan Bola, dan Togel Demo; Futsal ada di kelompok Arcade.
 - Demo login player/owner, saldo virtual, deposit/WD virtual, reset saldo, dan riwayat finansial berbasis `localStorage`.
-- Riwayat ronde taruhan tersimpan terpisah per game dengan tanggal/jam; halaman Beranda menampilkan delapan ronde terbaru lintas game, dan penghitung menang/kalah kumulatif disimpan terpisah dari 50 ronde terakhir. Jika kemenangan unggul, game non-arcade memaksa kalah sampai jumlah menang dan kalah seimbang. Arcade dan Futsal dikecualikan; kontrol QA owner tetap didahulukan.
+- Riwayat ronde taruhan tersimpan terpisah per game dengan tanggal/jam; halaman Beranda menampilkan enam game terakhir dimainkan (tiap game sekali, diurutkan dari waktu bermain terakhir), dan penghitung menang/kalah kumulatif disimpan terpisah dari 50 ronde terakhir. Jika kemenangan unggul, game non-arcade memaksa kalah sampai jumlah menang dan kalah seimbang. Arcade dan Futsal dikecualikan; kontrol QA owner tetap didahulukan.
 - Deposit kredit demo dibatasi lima kali per hari (reset pukul 00.00 waktu lokal). Sesudahnya, iklan berhadiah demo membuka satu deposit tambahan.
 - Taruhan maksimal Rp1.200.000 per ronde; dua slot taruhan arcade berbagi batas total tersebut.
 - Promosi/reward demo dan pengumuman lobby.

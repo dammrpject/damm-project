@@ -3,6 +3,18 @@
 .home-play-history-heading h2{margin:4px 0 0;font-size:20px}
 .home-play-history-heading>span{padding:6px 10px;border:1px solid rgba(151,164,215,.18);border-radius:999px;color:#b8c2e8;font-size:11px;font-weight:700}
 .home-play-history-list{display:grid;gap:8px}
+.recently-played-games{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.recently-played-game{display:grid;grid-template-columns:58px minmax(0,1fr) 16px;align-items:center;gap:11px;min-width:0;padding:10px;border:1px solid rgba(151,164,215,.12);border-radius:13px;background:rgba(255,255,255,.025);color:#f4f6ff;text-align:left;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.recently-played-game:hover{transform:translateY(-2px);border-color:rgba(136,158,255,.38);background:rgba(136,158,255,.07)}
+.recently-played-cover{display:block;width:58px;height:58px;overflow:hidden;border-radius:10px;background:#111831}
+.recently-played-cover img,.recently-played-cover svg{display:block;width:100%;height:100%;object-fit:cover}
+.recently-played-info{display:grid;gap:4px;min-width:0}
+.recently-played-info b{overflow:hidden;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.recently-played-info small{color:#8e9abb;font-size:9px}
+.recently-played-info em{font-size:9px;font-style:normal;font-weight:700}
+.recently-played-info em.win{color:#61e5b3}
+.recently-played-info em.loss{color:#ff8c9d}
+.recently-played-game>svg{color:#aab5dc}
 .home-play-row{display:grid;grid-template-columns:minmax(140px,.85fr) minmax(180px,1.4fr) minmax(110px,.55fr);align-items:center;gap:14px;width:100%;padding:12px 14px;border:1px solid rgba(151,164,215,.11);border-radius:12px;background:rgba(255,255,255,.025);color:#f4f6ff;text-align:left;cursor:pointer;transition:background .18s,border-color .18s}
 .home-play-row:hover{border-color:rgba(136,158,255,.38);background:rgba(136,158,255,.07)}
 .home-play-game,.home-play-summary,.home-play-outcome{display:grid;gap:4px;min-width:0}
@@ -14,4 +26,4 @@
 .home-play-outcome.win{color:#61e5b3}
 .home-play-outcome.loss{color:#ff8c9d}
 .home-play-history-empty{margin:0;padding:20px 12px;border:1px dashed rgba(151,164,215,.2);border-radius:12px;color:#a6afca;text-align:center;font-size:12px}
-@media(max-width:640px){.home-play-history{padding:16px}.home-play-row{grid-template-columns:minmax(0,1fr) auto;gap:7px 10px;padding:11px}.home-play-game{grid-column:1}.home-play-outcome{grid-column:2;grid-row:1}.home-play-summary{grid-column:1/-1;grid-row:2}.home-play-outcome b{font-size:11px}}
+@media(max-width:640px){.home-play-history{padding:16px}.recently-played-games{grid-template-columns:1fr}.home-play-row{grid-template-columns:minmax(0,1fr) auto;gap:7px 10px;padding:11px}.home-play-game{grid-column:1}.home-play-outcome{grid-column:2;grid-row:1}.home-play-summary{grid-column:1/-1;grid-row:2}.home-play-outcome b{font-size:11px}}

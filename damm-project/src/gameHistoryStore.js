@@ -55,6 +55,24 @@ export function readRecentGameHistory(games, storage, limit = 8) {
     .map(({ sortTime, ...entry }) => entry)
 }
 
+export function readRecentlyPlayedGames(games, storage, limit = 6) {
+  const entries = readRecentGameHistory(games, storage, games.length * MAX_GAME_HISTORY)
+  const seen = new Set()
+  const recentGames = []
+  for (const entry of entries) {
+    if (seen.has(entry.gameId)) continue
+    seen.add(entry.gameId)
+    recentGames.push({
+      gameId: entry.gameId,
+      gameName: entry.gameName,
+      lastPlayed: entry.time,
+      lastOutcome: entry.outcome,
+    })
+  }
+  const maxGames = Number.isInteger(limit) && limit >= 0 ? limit : 6
+  return recentGames.slice(0, maxGames)
+}
+
 export function summarizeGameResults(history) {
   return normalizeGameHistory(history).reduce((counts, entry) => {
     counts[entry.outcome === 'win' ? 'wins' : entry.outcome === 'loss' ? 'losses' : 'pushes']++
